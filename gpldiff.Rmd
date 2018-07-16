@@ -1,0 +1,158 @@
+---
+title: "Gaussian Process Latent Difference"
+author: "David J. H. Shih"
+date: '`r format(Sys.Date())`'
+output: pdf_document
+bibliography: gpldiff.bib
+header_includes:
+  - \usepackage{amsmath}
+---
+
+# Problem
+
+We wish to compare copy-number amplification (or deletion) summary profiles of a case cohort (e.g. primary tumour) compared to a control cohort (brain metastasis or recurrent tumour).
+
+\smallskip
+\includegraphics[width=\textwidth]{fig/pkb-tcga-luad_gistic_genome_amp.pdf}
+
+Effectively, we have a series of tuples $(x_j, y_j) \; \forall j \in \{1 ... J\}$ for a case cohort and a case cohort. Independent and dependent variables are both continuous.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.6\textwidth]{fig/truth-data.pdf}
+\end{center}
+
+However, the data series are observed with noise and missing observations.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.6\textwidth]{fig/observed-data.pdf}
+\end{center}
+
+We aim to recover the latent difference between the two data series with credible intervals.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.6\textwidth]{fig/estimated-diff.pdf}
+\end{center}
+
+\newpage
+
+# Model
+
+## Data
+
+- index $j \in \{1 ... J\}$
+- positions $x \in \mathbb{R}^J$
+- responses $y \in \mathbb{R}^J$
+- memberships $g \in \left\{-0.5, +0.5 \right\}^J$
+
+## Parameters
+
+- latent group differences $f \in \mathbb{R}^J$
+- overall offset $\mu$
+- observation error $\sigma^2$
+
+\begin{align*}
+y_j &\sim Normal \left( \mu + f_j g_j, \sigma^2 \right) \\
+\mu &\sim Normal \left( 0, \tau^2 \right) \\
+\sigma^2 &\sim InvGamma \left( \alpha, \beta \right) \\
+f &\sim MultiNormal \left( 0, \Sigma \right)
+\end{align*}
+where $\Sigma_{jj'} = k(x_j, x_{j'})$ is the Gaussian process covariance matrix
+
+Under this model, we **assume** that nearby positions have correlated responses. That is, $x_{j}$ and $x_{j'}$ are similar $\Longrightarrow$ $y_{j}$ and $y_{j'}$ are similar. We thus model latent differences $f$ as draws from a Gaussian process.
+
+We define mean function $m(x) = 0$ and covariance function
+$$
+k(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert \right),
+$$
+and sample functions $f$ from a Gaussian process:
+$$
+f \sim GaussianProcess \left( m, k \right)
+$$
+Equivalently,
+$$
+f \sim MultiNormal \left( 0, \Sigma \right)
+$$
+
+
+# Model fitting
+
+Model parameters were estimated using the iterated conditional mode method (coordinate ascent).
+
+1. Initialize $\hat{f}, \hat{\mu}, \hat{\sigma}^2$.
+
+2. Repeat until convergence:
+\begin{align*}
+\hat{f} \leftarrow argmax_f P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \\ 
+\hat{\mu} \leftarrow argmax_{\mu} P \left(\mu \mid y, \hat{f}, \hat{\sigma}^2, \Sigma \right) \\
+\hat{\sigma}^2 \leftarrow argmax_{\sigma^2} P \left(\sigma^2 \mid y, \hat{f}, \hat{\mu}, \Sigma \right)
+\end{align*}
+
+3. Approximate posterior distribution of $f$ by Laplace's method
+$$
+f \mid y \sim Normal(\hat{f}, \hat{V})
+$$
+where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $mu$ and $sigma^2$ are well-approximinated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
+$$
+\hat{V}^{-1} = - \nabla \nabla \, \text{ln} \, P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \; \rvert_{f = \hat{f}}
+$$
+
+
+# Model inference
+
+Given the fitted model, differential regions were detected using an approach similar to the Korthauer two-step procedure [@korthauer18] to control for region-level false discovery rate. Formally, the objective is to delineate all regions with positions $[l, k]$ such that $\bar{f}_{[l, k]} > 0$ with high probability:
+
+1. Identify differential regions:
+    a. Identify candidate contiguous region $[l, k]$ s.t. $P \left( f_j > 0 \mid y \right) > 0.95 \quad \forall \; j \in [l, k]$.
+    b. Calculate the posterior probability $P \left( \bar{f}_{[l, k]} > 0 \mid y \right)$ for each candidate region.
+2. Control for Bayesian false discovery rate using the posterior probability of each region using the Muller-Parmigiani-Rice method [@muller06].
+
+
+# Derivations
+
+Recall density functions of the normal, inverse gamma, and multivariate normal distributions:
+
+$$
+Normal \left( x \mid \mu, \sigma^2 \right) = \frac{1}{\sqrt{2 \pi \sigma^2}} e^{\frac{-(x - \mu)^2}{2 \sigma^2}
+}
+$$
+$$
+InvGamma \left( x \mid \alpha, \beta \right) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{-(\alpha + 1)} e^{-\frac{\beta}{x}}
+$$
+$$
+MultiNormal \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} | \Sigma |^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
+$$
+
+Define $y = (y_j)_{j = 1}^{J}$. The log likelihood is
+$$
+\log \, P \left( y \mid \mu, \sigma, f, g \right) \\
+  = \left( \sum_{j = 1}^{J} -\frac{1}{2} \log(2 \pi) - \log(\sigma) - \frac{1}{2} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2 \right) \\
+  = -\frac{J}{2} \log(2 \pi) - J \log(\sigma) - \frac{1}{2} \sum_{j = 1}^{J} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2
+$$
+
+Similarly, the log priors are
+
+$$
+\log \, P \left( \mu \right) = -\frac{1}{2} \log(2 \pi) - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+$$
+
+$$
+\log \, P \left( \sigma^2 \right) = \alpha \log(\beta) - \log \, \Gamma(\alpha) - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
+$$
+
+$$
+\log \, P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+$$
+
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we have an expression proportional to the joint log posterior of the parameters 
+$$
+\log P \left( f, \mu, \sigma^2 \mid y \right) \propto \\
+- J \log(\sigma) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
+- \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+- \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+- (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
+$$
+
+# References
