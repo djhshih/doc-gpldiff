@@ -4,8 +4,9 @@ author: "David J. H. Shih"
 date: '`r format(Sys.Date())`'
 output: pdf_document
 bibliography: gpldiff.bib
-header_includes:
+header-includes:
   - \usepackage{amsmath}
+  - \usepackage{bm}
 ---
 
 # Problem
@@ -53,12 +54,14 @@ We aim to recover the latent difference between the two data series with credibl
 - overall offset $\mu$
 - observation error $\sigma^2$
 
-\begin{align*}
+$$
+\begin{aligned}
 y_j &\sim Normal \left( \mu + f_j g_j, \sigma^2 \right) \\
 \mu &\sim Normal \left( 0, \tau^2 \right) \\
 \sigma^2 &\sim InvGamma \left( \alpha, \beta \right) \\
 f &\sim MultiNormal \left( 0, \Sigma \right)
-\end{align*}
+\end{aligned}
+$$
 where $\Sigma_{jj'} = k(x_j, x_{j'})$ is the Gaussian process covariance matrix
 
 Under this model, we **assume** that nearby positions have correlated responses. That is, $x_{j}$ and $x_{j'}$ are similar $\Longrightarrow$ $y_{j}$ and $y_{j'}$ are similar. We thus model latent differences $f$ as draws from a Gaussian process.
@@ -84,11 +87,13 @@ Model parameters were estimated using the iterated conditional mode method (coor
 1. Initialize $\hat{f}, \hat{\mu}, \hat{\sigma}^2$.
 
 2. Repeat until convergence:
-\begin{align*}
+$$
+\begin{aligned}
 \hat{f} \leftarrow argmax_f P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \\ 
 \hat{\mu} \leftarrow argmax_{\mu} P \left(\mu \mid y, \hat{f}, \hat{\sigma}^2, \Sigma \right) \\
 \hat{\sigma}^2 \leftarrow argmax_{\sigma^2} P \left(\sigma^2 \mid y, \hat{f}, \hat{\mu}, \Sigma \right)
-\end{align*}
+\end{aligned}
+$$
 
 3. Approximate posterior distribution of $f$ by Laplace's method
 $$
@@ -122,37 +127,76 @@ $$
 InvGamma \left( x \mid \alpha, \beta \right) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{-(\alpha + 1)} e^{-\frac{\beta}{x}}
 $$
 $$
-MultiNormal \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} | \Sigma |^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
+MultiNormal \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} \lvert \Sigma \rvert^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
 $$
 
-Define $y = (y_j)_{j = 1}^{J}$. The log likelihood is
+Define $y = (y_j)_{j = 1}^{J}$. The log likelihood of the model is
 $$
-\log \, P \left( y \mid \mu, \sigma, f, g \right) \\
-  = \left( \sum_{j = 1}^{J} -\frac{1}{2} \log(2 \pi) - \log(\sigma) - \frac{1}{2} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2 \right) \\
-  = -\frac{J}{2} \log(2 \pi) - J \log(\sigma) - \frac{1}{2} \sum_{j = 1}^{J} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2
+\begin{aligned}
+\log P \left( y \mid \mu, \sigma, f, g \right)
+  &= \sum_{j = 1}^{J} -\frac{1}{2} \log(2 \pi) - \log(\sigma) - \frac{1}{2} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2 \\
+  &= -\frac{J}{2} \log(2 \pi) - J \log(\sigma) - \frac{1}{2} \sum_{j = 1}^{J} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2
+\end{aligned}
 $$
 
 Similarly, the log priors are
-
 $$
-\log \, P \left( \mu \right) = -\frac{1}{2} \log(2 \pi) - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
-$$
-
-$$
-\log \, P \left( \sigma^2 \right) = \alpha \log(\beta) - \log \, \Gamma(\alpha) - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
+\log P \left( \mu \right) = -\frac{1}{2} \log(2 \pi) - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
 $$
 
 $$
-\log \, P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+\log P \left( \sigma^2 \right) = \alpha \log(\beta) - \log \, \Gamma(\alpha) - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
 $$
 
-Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we have an expression proportional to the joint log posterior of the parameters 
 $$
-\log P \left( f, \mu, \sigma^2 \mid y \right) \propto \\
+\log P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+$$
+
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we multiplfy the log likelihood with the log priors to derive an full joint density $\log P \left( f, \mu, \sigma^2, y \right) = \Psi \left( \cdot \right)$ where
+$$
+\Psi \left( \cdot \right) =
 - J \log(\sigma) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
-- \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+- \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
 - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
-- (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
+- (2 \alpha + 2) \log( \sigma ) - \frac{\beta}{\sigma^2}
+$$
+
+Define $\bm{1}$ as column vector of ones and $G = \text{diag}(g)$, then
+$$
+\sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2 = (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+$$
+Rearranging gives
+$$
+\Psi \left( \cdot \right) =
+- (J + 2 \alpha + 2) \log(\sigma) - \frac{\beta}{\sigma^2}
+- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+- \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
+- \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+$$
+
+The maximum a posteriori of each parameter is obtained by solving the partial derivatives of the joint density with respect to each parameter.
+
+$$
+\begin{aligned}
+\frac{ \partial \Psi }{ \partial \mu }
+&= \frac{\partial}{\partial \mu}
+\left[
+- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) 
+- \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2 
+\right] \\
+&= - \frac{\mu \bm{1} }{\tau^2} - \frac{1}{2 \sigma^2} ( 2 \mu \bm{1} - 2 y - 2 G f) \\
+&= \frac{y + G f}{\sigma^2} - \frac{\mu \bm{1} }{\sigma^2} - \frac{\mu \bm{1} }{\tau^2} \\
+&= \frac{y + G f}{\sigma^2} - \mu \bm{1} \left( \frac{1}{\sigma^2} + \frac{1}{\tau^2} \right) \\
+&= \frac{y + G f}{\sigma^2} - \mu \bm{1} \left( \frac{\tau^2 + \sigma^2}{\sigma^2 \tau^2} \right)
+\stackrel{set}{=} 0
+\end{aligned}
+$$
+Therefore,
+$$
+\begin{aligned}
+\hat{\mu} &= \frac{\tau^2}{\tau^2 + \sigma^2} \bm{1}^\top (y + G f) \\
+&= \frac{\tau^2}{\tau^2 + \sigma^2} \sum_{j = 1}^J y_j + g_j f_j
+\end{aligned}
 $$
 
 # References
