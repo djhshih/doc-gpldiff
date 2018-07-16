@@ -41,14 +41,14 @@ We aim to recover the latent difference between the two data series with credibl
 
 # Model
 
-## Data
+### Data
 
 - index $j \in \{1 ... J\}$
 - positions $x \in \mathbb{R}^J$
 - responses $y \in \mathbb{R}^J$
 - memberships $g \in \left\{-0.5, +0.5 \right\}^J$
 
-## Parameters
+### Parameters
 
 - latent group differences $f \in \mathbb{R}^J$
 - overall offset $\mu$
@@ -99,9 +99,12 @@ $$
 $$
 f \mid y \sim Normal(\hat{f}, \hat{V})
 $$
-where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $mu$ and $sigma^2$ are well-approximinated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
+where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximinated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
 $$
-\hat{V}^{-1} = - \nabla \nabla \, \text{ln} \, P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \; \rvert_{f = \hat{f}}
+\begin{aligned}
+\hat{V}^{-1} &= - \nabla \nabla \, \log P \left( f \mid y \right) \; \rvert_{f = \hat{f}} \\
+&\approx - \nabla \nabla \, \log P \left(f \mid y, \hat{\mu}, \hat{\sigma^2}, \Sigma \right) \; \rvert_{f = \hat{f}}
+\end{aligned}
 $$
 
 
@@ -116,6 +119,8 @@ Given the fitted model, differential regions were detected using an approach sim
 
 
 # Derivations
+
+Here we provide the derivation of the maximum a posterior estimators $\hat{mu}$, $\hat{\sigma^2}$, and $\hat{f}$, as well as $\hat{V}$.
 
 Recall density functions of the normal, inverse gamma, and multivariate normal distributions:
 
@@ -152,9 +157,9 @@ $$
 \log P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
 $$
 
-Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we multiplfy the log likelihood with the log priors to derive an full joint density $\log P \left( f, \mu, \sigma^2, y \right) = \Psi \left( \cdot \right)$ where
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we multiplfy the log likelihood with the log priors to derive an full joint density $\log P \left( f, \mu, \sigma^2, y \right) = \psi \left( \cdot \right)$ where
 $$
-\Psi \left( \cdot \right) =
+\psi \left( \cdot \right) =
 - J \log(\sigma) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
 - \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
 - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
@@ -163,11 +168,15 @@ $$
 
 Define $\bm{1}$ as column vector of ones and $G = \text{diag}(g)$, then
 $$
-\sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2 = (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+\begin{aligned}
+\sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
+&= (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \\
+&= y^\top y + \mu^2 + f^\top G^2 f - 2 \mu y^\top \bm{1} - 2 y^\top G f + 2 \mu \bm{1}^\top G f
+\end{aligned}
 $$
 Rearranging gives
 $$
-\Psi \left( \cdot \right) =
+\psi \left( \cdot \right) =
 - (J + 2 \alpha + 2) \log(\sigma) - \frac{\beta}{\sigma^2}
 - \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
 - \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
@@ -176,27 +185,98 @@ $$
 
 The maximum a posteriori of each parameter is obtained by solving the partial derivatives of the joint density with respect to each parameter.
 
+For $\mu$,
 $$
 \begin{aligned}
-\frac{ \partial \Psi }{ \partial \mu }
+\frac{ \partial \psi }{ \partial \mu }
 &= \frac{\partial}{\partial \mu}
 \left[
 - \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) 
 - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2 
 \right] \\
-&= - \frac{\mu \bm{1} }{\tau^2} - \frac{1}{2 \sigma^2} ( 2 \mu \bm{1} - 2 y - 2 G f) \\
-&= \frac{y + G f}{\sigma^2} - \frac{\mu \bm{1} }{\sigma^2} - \frac{\mu \bm{1} }{\tau^2} \\
-&= \frac{y + G f}{\sigma^2} - \mu \bm{1} \left( \frac{1}{\sigma^2} + \frac{1}{\tau^2} \right) \\
-&= \frac{y + G f}{\sigma^2} - \mu \bm{1} \left( \frac{\tau^2 + \sigma^2}{\sigma^2 \tau^2} \right)
+&=- \frac{1}{2 \sigma^2} ( 2 \mu - 2 \bm{1}^\top y + 2 \bm{1}^\top G f) - \frac{\mu}{\tau^2} \\
+&= \frac{\bm{1}^\top y - \bm{1}^\top G f}{\sigma^2} - \frac{\mu}{\sigma^2} - \frac{\mu}{\tau^2} \\
+&= \frac{\bm{1}^\top (y - G f)}{\sigma^2} - \mu \left( \frac{1}{\sigma^2} + \frac{1}{\tau^2} \right) \\
+&= \frac{1}{\sigma^2} \bm{1}^\top (y - G f) - \frac{1}{\sigma^2} \left( \frac{\tau^2 + \sigma^2}{\tau^2} \right) \mu 
 \stackrel{set}{=} 0
 \end{aligned}
 $$
 Therefore,
 $$
 \begin{aligned}
-\hat{\mu} &= \frac{\tau^2}{\tau^2 + \sigma^2} \bm{1}^\top (y + G f) \\
-&= \frac{\tau^2}{\tau^2 + \sigma^2} \sum_{j = 1}^J y_j + g_j f_j
+\hat{\mu} &= \frac{\tau^2}{\tau^2 + \sigma^2} \bm{1}^\top (y - G f) \\
+&= \frac{\tau^2}{\tau^2 + \sigma^2} \sum_{j = 1}^J y_j - g_j f_j
 \end{aligned}
 $$
+
+For $\sigma^2$,
+$$
+\begin{aligned}
+\frac{ \partial \psi }{ \partial \sigma^2 }
+&= \frac{\partial}{\partial \sigma^2}
+\left[
+- \left( \frac{J}{2} + \alpha + 1 \right) \log(\sigma^2) - \frac{\beta}{\sigma^2}
+- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+\right] \\
+&= - \left( \frac{J}{2} + \alpha + 1 \right) \frac{1}{\sigma^2} + \frac{\beta}{(\sigma^2)^2}
++ \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \frac{1}{(\sigma^2)^2}
+\stackrel{set}{=} 0
+\end{aligned}
+$$
+Rearranging the equation gives
+$$
+\begin{aligned}
+- \left( \frac{J}{2} + \alpha + 1 \right) + \frac{\beta}{\sigma^2}
++ \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \frac{1}{\sigma^2} &= 0 \\
+\beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) &= \left( \frac{J}{2} + \alpha + 1 \right) \sigma^2
+\end{aligned}
+$$
+Therefore,
+$$
+\hat{\sigma} = \frac{ \beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) } { \frac{J}{2} + \alpha + 1 }
+$$
+
+For $f$,
+$$
+\begin{aligned}
+\frac{ \partial \psi }{ \partial f^\top }
+&= \frac{\partial}{\partial f^\top}
+\left[
+- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+- \frac{1}{2} f^\top \Sigma^{-1} f
+\right] \\
+&= \frac{\partial}{\partial f^\top}
+\left[
+- \frac{1}{2 \sigma^2} \left( f^\top G^2 f - 2 f^\top G y + 2 f^\top G \mu \bm{1} \right)
+- \frac{1}{2} f^\top \Sigma^{-1} f
+\right] \\
+&= - \frac{1}{2 \sigma^2} \left( 2 G^2 f - 2 G y + 2 G \mu \bm{1} \right) - \frac{1}{2} \left( \Sigma^{-1} + (\Sigma^{-1})^\top \right) f \\
+&= \frac{1}{\sigma^2} \left( G y - G \mu \bm{1} - G^2 f \right) - \Sigma^{-1} f \\
+&= \frac{ G (y - \mu \bm{1}) }{\sigma^2} - \frac{G^2}{\sigma^2} f - \Sigma^{-1} f \\
+&= \frac{ G (y - \mu \bm{1}) }{\sigma^2} - \left( \frac{G^2}{\sigma^2} + \Sigma^{-1} \right) f
+\stackrel{set}{=} 0
+\end{aligned}
+$$
+Therefore,
+$$
+\begin{aligned}
+\hat{f} &= \left( \frac{G^2}{\sigma^2} + \Sigma^{-1} \right)^{-1} (\sigma^2)^{-1} G (y - \mu \bm{1}) \\
+&= \left( G^2 + \sigma^2 \Sigma^{-1} \right)^{-1} G (y - \mu \bm{1})
+\end{aligned}
+$$
+
+Furthermore, the Hessian of the log posterior of $f$ conditioned on the other parameters is
+$$
+\begin{aligned}
+H &= \frac{\partial}{\partial f} \frac{\partial}{\partial f^\top} \log \, P \left(f \mid y, \mu, \sigma, \Sigma \right) \\
+&= \frac{\partial}{\partial f}  \left[ \frac{1}{\sigma^2} \left( G y - G \mu \bm{1} - G^2 f \right) - \Sigma^{-1} f \right] \\
+&= - \frac{1}{\sigma^2} G^2 - \Sigma^{-1}
+\end{aligned}
+$$
+Therefore,
+$$
+\hat{V} = (-H)^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}
+$$
+
 
 # References
