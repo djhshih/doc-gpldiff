@@ -19,8 +19,8 @@ summary amplification and deletion profiles by summing across samples:
 
 $$
 \begin{aligned}
-y^{amp}_{j} &= \sum_{i} r_{ij} \, I(r_{ij} > 0.1) \\
-y^{del}_{j} &= -\sum_{i} r_{ij} \, I(r_{ij} < -0.1)
+y^{amp}_{j} &= \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} > 0.1) \\
+y^{del}_{j} &= -\sum_{i} r_{ij} \, \mathrm{I}(r_{ij} < -0.1)
 \end{aligned}
 $$
 Then, we aim to compare the group summary profiles^[
@@ -103,7 +103,7 @@ positive difference and estimate the region-level posterior probability
 \end{center}
 
 Ideally, we would like to make minimal assumptions regarding the functional 
-family of the latent difference. The Gaussian process model therefore fits
+form of the latent difference. The Gaussian process model therefore fits
 this problem well.
 
 \newpage
@@ -112,7 +112,7 @@ this problem well.
 
 ### Data
 
-- index $j \in \{1 ... J\}$
+- index $j \in \{1 \dots J\}$
 - positions $x \in \mathbb{R}^J$
 - responses $y \in \mathbb{R}^J$
 - memberships $g \in \left\{-0.5, +0.5 \right\}^J$
@@ -146,7 +146,7 @@ and sample functions $\mathit{f}$ from a Gaussian process:
 $$
 \mathit{f} \sim GaussianProcess \left( \mathit{m}, \mathit{k} \right)
 $$
-Equivalently, latent differences $f$ are distributed accordingly:
+Equivalently, latent differences $f$ follow the Gaussian distribution:
 $$
 f \sim MultiNormal \left( 0, \Sigma \right)
 $$
@@ -192,7 +192,7 @@ Given the fitted model, differential regions were detected using an approach sim
 
 # Derivations
 
-Here we provide the derivation of the maximum a posterior estimators $\hat{mu}$, $\hat{\sigma^2}$, and $\hat{f}$, as well as $\hat{V}$.
+Here we provide the derivation of the maximum a posterior estimators $\hat{\mu}$, $\hat{\sigma^2}$, and $\hat{f}$, as well as $\hat{V}$.
 
 Recall density functions of the normal, inverse gamma, and multivariate normal distributions:
 
@@ -229,7 +229,7 @@ $$
 \log P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
 $$
 
-Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( f, \mu, \sigma^2, y \right) = \psi \left( \cdot \right)$ where
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( y, \mu, \sigma^2, f \right) = \psi \left( \cdot \right)$ where
 $$
 \psi \left( \cdot \right) =
 - \frac{J}{2} \log(\sigma^2) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
@@ -238,7 +238,7 @@ $$
 - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
 $$
 
-Define $\bm{1}$ as column vector of ones and $G = \bm{I} g$, then
+Define $\bm{1}$ as column vector of ones and $G = I g$, then
 $$
 \begin{aligned}
 \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
@@ -252,7 +252,7 @@ $$
 - (\frac{J}{2} + \alpha + 1) \log(\sigma^2) - \frac{\beta}{\sigma^2}
 - \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
 - \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
-- \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+- \frac{1}{2} \log(\tau^2) - \frac{1}{2} \frac{\mu^2}{\tau^2}
 $$
 
 The maximum a posteriori of each parameter is obtained by solving the partial derivatives of the joint density with respect to each parameter.
@@ -353,9 +353,9 @@ $$
 
 # Hyperparameter estimation
 
-With appropriate scaling of data points $x_j$ and $y_j$, most hyperparameters 
+With appropriate scaling of data points $(x_j, y_j)$, most hyperparameters 
 can be set to reasonable default values.
-However, the reasonable values of length-scale parameter $\lambda^2$ and 
+However, reasonable values of length-scale parameter $\lambda^2$ and 
 amplitude parameter $\nu^2$ of the kernel function can depend on the
 signal-to-noise ratio of the data. We hence describe a method for estimating
 these hyperparameters based on the empirical Bayes approach: we seek to maxmize
@@ -377,9 +377,10 @@ give:
 $$
 P \left( y \mid x \right) = 
 \int \int
-\left( \prod_j \frac{1}{\sqrt{2 \pi \sigma^2}} \right)
-\sqrt{2 \pi a^{-1}} e^{-\frac{1}{2} \left( c - \frac{b^2}{4a} \right)}
-\frac{1}{\sqrt{2 \pi \tau^2}}
+(2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J}{2}}
+a^{-\frac{1}{2}}
+\exp \left[-\frac{1}{2} \left( c - \frac{b^2}{4a} \right)\right]
+(\tau^2)^{-\frac{1}{2}}
 P \left( \sigma^2 \right) P \left( f \right)
 d \sigma^2 \, df
 $$
@@ -402,7 +403,7 @@ $$
 where
 $$
 \begin{aligned}
-k_1 &= (2 \pi)^{\frac{J}{2}} a^{\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1} P \left( f \right) \\
+k_1 &= (2 \pi)^{-\frac{J}{2}} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1} P \left( f \right) \\
 \alpha_1 &= \alpha + \frac{J}{2} \\
 \beta_1 &= \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right)
 \end{aligned}
@@ -413,21 +414,24 @@ P \left( y \mid x \right) \simeq
 k_2
 \int
 e^{-\frac{1}{2} f^\top \Sigma^{-1} f}
-\left( \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right) \right)^{- \alpha + \frac{J}{2}}
+\left( \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right) \right)^{- (\alpha + \frac{J}{2})}
 d f
 \tag{P1}
 $$
 where
 $$
-k_2 = (2 \pi)^{-J} a^{\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \Sigma |^{-\frac{1}{2}}
+k_2 = (2 \pi)^{-J} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \Sigma |^{-\frac{1}{2}}
 $$
 However, this integration has no closed-form solution.
-Since $f \in \mathbb{R}^J$, numerical integration will require iteratively
-integrate over $J$ variables, which is computationally intensive.
+Since $f \in \mathbb{R}^J$, numerical integration will require iterative
+integration over $J$ variables, which is computationally intensive for large $J$.
+Since the marginal likelihood would need to be evaluated repeated during
+hyperparameter optimization, the high computational cost makes this numeric
+integration impractical.
 
 Define the above integrand as $h(f)$, we can try to approximate 
 $\bar{h}(f) = \log h(f)$ by using the second order Taylor expansion around the 
-maximum $\hat{f}$ of $h(f)$:
+maximum $\hat{f}$ of $h(f)$: 
 $$
 \begin{aligned}
 \bar{h}(f) &\simeq \bar{h}(\hat{f}) + (f - \hat{f}) \nabla\bar{h}(\hat{f}) +
@@ -451,48 +455,63 @@ order to derive the marginal likelihood.
 
 ## Approach B
 
-While integrating out $\mu$ and $\sigma^2$ are straight-forward, the resulting
-expression requires the integration of $f$, which proves difficult. Therefore,
+While integrations of $\mu$ and $\sigma^2$ are straight-forward, the resulting
+expression renders the integration of $f$ difficult. Therefore,
 we propose to substitute $\mu$ and $\sigma^2$ by their respective optimal values
 $\hat{\mu}$ and $\hat{\sigma^2}$ that maximize the joint log density $\psi(\cdot)$:
 
 $$
 \begin{aligned}
-P \left( y \mid x \right)
-&\simeq P \left( y \mid x, \hat{\mu}, \hat{\sigma^2} \right) \\
-&= \int P \left( y \mid x, \hat{\mu}, \hat{\sigma^2}, f \right) d f \\
-&= \int \exp \left[ \psi\left(\hat{\mu}, \hat{\sigma^2}, f \right) \right] d f
+P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right) 
+&= \int P \left( y, \hat{\mu}, \hat{\sigma^2}, f \mid x \right) d f \\
+&= \int \exp \left[ \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right) \right] d f
 \end{aligned}
 $$
-We can approximate $\psi(f) \triangleq \psi\left(\hat{\mu}, \hat{\sigma^2}, f \right)$
+We can approximate $\psi(f) \triangleq \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right)$
 by second-order Taylor expansion around the optimal $\hat{f}$:
 $$
 \begin{aligned}
-P \left( y \mid x \right)
-&\simeq \int \exp \left[ \psi\left( \hat{f} \right) + \frac{1}{2} (f - \hat{f})^\top \nabla \nabla \psi(\hat{f}) (f - \hat{f}) \right] d f \\
+P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)
+\simeq Q \left( y \mid x \right) &\triangleq
+\int \exp \left[ \psi\left( \hat{f} \right) + \frac{1}{2} (f - \hat{f})^\top \nabla \nabla \psi(\hat{f}) (f - \hat{f}) \right] d f \\
 &= \exp \left[ \psi\left( \hat{f} \right) \right] \int \exp \left[ - \frac{1}{2} (f - \hat{f})^\top \hat{V}^{-1} (f - \hat{f}) \right] d f \\
 &= \exp \left[ \psi\left( \hat{f} \right) \right] (2 \pi)^{\frac{J}{2}} | \hat{V} |^{\frac{1}{2}}  \\
 \end{aligned}
 $$
-where $\hat{V} = (- \nabla \nabla \psi(\hat{f}))^{-1}$.
+where $\hat{V} = (- \nabla \nabla \psi(\hat{f}))^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}$.
 
 Therefore,
 $$
 \begin{aligned}
-\log \, P \left( y \mid x \right)
-&\simeq \log P \left( y \mid \hat{\mu}, \hat{\sigma^2}, \hat{f} \right)
-- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} - \frac{1}{2} \log \left| \bm{I} + \Sigma \frac{1}{\sigma^2} G^2 \right|
+\log \, Q \left( y \mid x \right)
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log | \Sigma |
+- \frac{J}{2} \log (2 \pi) + \frac{J}{2} \log (2 \pi) - \frac{1}{2} \log | \hat{V}^{-1} | \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \hat{V}^{-1} | \right) \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \Sigma^{-1} + \frac{1}{\sigma^2} G^2 | \right) \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right)
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} - \frac{1}{2} \log \left| I + \Sigma \frac{1}{\sigma^2} G^2 \right| \\
 \end{aligned}
 $$
-Define this expression as $\bar{q}(y \mid x, \phi)$ where the dependence on
-hyperparameters $\phi$ consisting of $\lambda^2$ and $\nu^2$ is now explicitly
-indicated. We can then obtain the hyperparameter values that maximize
-the approximate log marginal likelihood $\bar{q}(f)$ with respect to each
-hyperparameter $\phi_k$:
+where
+$$
+\log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) = 
+- \left(\frac{J}{2} + \alpha + 1\right) \log(\hat{\sigma^2}) - \frac{\beta}{\hat{\sigma^2}}
+- \frac{1}{2 \hat{\sigma^2}} \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)^\top \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)
+- \frac{1}{2} \log(\tau^2) -\frac{1}{2} \frac{\hat{\mu}^2}{\tau^2}
+$$
+
+Define $\bar{q}(y \mid x, \phi) \triangleq \log \, Q \left( y \mid x \right)$ 
+so that the dependence on hyperparameters $\phi$ consisting of 
+$\lambda^2$ and $\nu^2$ is now explicitly indicated.
+We can obtain the hyperparameter values that maximize
+$Q \left( y \mid x \right)$ with respect to each hyperparameter $\phi_k$:
 $$
 \frac{ \partial \bar{q}(y \mid x, \phi) }{ \partial \phi_k }
 = - \frac{1}{2} \hat{f}^\top \Sigma^{-1} \frac{\partial \Sigma}{\partial \phi_k} \Sigma^{-1} \hat{f} 
-- \frac{1}{2} \mathrm{tr} \left[ \left(\bm{I} + \Sigma \frac{1}{\sigma^2} G^2\right)^{-1} \frac{\partial \Sigma}{\partial \phi_k} \frac{1}{\sigma^2} G^2 \right]
+- \frac{1}{2} \mathrm{tr} \left[ \left(I + \Sigma \frac{1}{\sigma^2} G^2\right)^{-1} \frac{\partial \Sigma}{\partial \phi_k} \frac{1}{\sigma^2} G^2 \right]
 $$
 Recall
 $$
@@ -510,7 +529,8 @@ $$
 \frac{ \partial \Sigma_{ij} }{ \partial \lambda^2 }
 = \Sigma_{ij} \left[ \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2 \right]
 $$
-Finally, the required partial derivative matrices are
+Finally, the partial derivative matrices required for the hyperparameter 
+gradients are
 $$
 \begin{aligned}
 \frac{ \partial \Sigma }{ \partial \nu^2} &= \frac{1}{\nu^2} \Sigma \\
@@ -520,8 +540,33 @@ $$
 where $\odot$ indicates the element-wise (Hadamard) product and
 $E_{ij} = \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2$.
 
-While there are no closed-form expressions for $\hat{\nu}^2$ and $\hat{\lambda^2}$,
-we can use their gradients to iteratively ascend the approximate marginal
-likelihood in order to compute the optimal hyperparameter values.
+While there are no closed-form expressions for optimal values of
+$\nu^2$ and $\lambda^2$,
+we can use their gradients to iteratively ascend 
+$Q \left( y \mid x \right) \simeq P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
+in order to compute the optimal hyperparameter values.
+
+In each iteration of hyperparameter optimization, the values $\hat{\mu}$ and 
+$\hat{\sigma^2}$ that maximize the joint log density is substituted into 
+$P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
+(whereas $f$ is margianlized out by Laplace approximation),
+making this objective function effectively the profile likelihood, though
+it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
+
+# Implementation
+
+To avoid numerical difficulties, we follow recommendations by [@rasmussen05]
+whenever we compute matrices of the form
+$$
+(K^{-1} + D)^{-1}
+$$
+where $D$ is a diagonal matrix and $K$ is a symmetric positive semidefinite matrix. 
+
+Namely, we compute
+$$
+(K^{-1} + D)^{-1} = K - K D^{\frac{1}{2}} B^{-1} D^{\frac{1}{2}} K
+$$
+where $B = I + D^{\frac{1}{2}} K D^{\frac{1}{2}}$
+is symmetric positive definite.
 
 # References
