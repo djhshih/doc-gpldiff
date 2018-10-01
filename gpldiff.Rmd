@@ -1,5 +1,5 @@
 ---
-title: "Comparative copy-number analysis with Gaussian process latent difference"
+title: "Gpldiffcn: Gaussian process latent difference for comparative copy-number analysis"
 author: "David J. H. Shih"
 date: '`r format(Sys.Date())`'
 output: pdf_document
@@ -60,9 +60,11 @@ are difficult to observe:
 # Conceptualized Problem
 
 We observe a series of tuples $(x_j, y_j, g_j) \; \forall j \in \{1 ... J\}$, 
-where $x_j$ is the predictor value, $y_j$ is the response value, and $g_j$ 
-indicates the group for which the data is observed. $x_j$ and $y_j$ are 
-continuous. Consider the below ground-truth data series for the two cohorts:
+where $x_j$ is the predictor value (e.g. time, position), 
+$y_j$ is the response value, and 
+$g_j$ indicates the group for which the data is observed.
+$x_j$ and $y_j$ are continuous.
+Consider the below ground-truth data series for the two cohorts:
 
 \smallskip
 \begin{center}
@@ -568,5 +570,97 @@ $$
 $$
 where $B = I + D^{\frac{1}{2}} K D^{\frac{1}{2}}$
 is symmetric positive definite.
+
+\newpage
+
+# Evaluation
+
+We evaluate our model fitting algorithms using simulated data with known ground
+truth. Our primary measure for model calibration is the coverage probability of 
+credible interval of the latent difference: does the empirical coverage 
+probability match the target confidence level?
+
+In each simulation round, each ground-truth data series is simulated by fitting 
+a spline through a set of data points for which the response value is drawn from
+$Beta(0.5, 0.5)$. After adding $Normal(0, 0.05)$ noise to the data,
+one of each case-control pair of points was withheld as missing data, then
+our model is fitted to the resulting observed data, using default
+hyperparameter values or optimized values found by maximizing the
+profile likehood.
+
+Using default hyperparameter values, the model emits reasonably calibrated
+empirical coverage proabilities:
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_nadapt.pdf}
+\end{center}
+
+After hyperparameter tuning, the empirical coverage probabilities become better
+calibrated at lower confidence levels but worsens for higher confidence levels.
+The model fit remains well-calibrated, nonetheless.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_adapt.pdf}
+\end{center}
+
+Taken together with the computational cost of hyperparameter tuning, we 
+therefore **do not recommend** tuning the hyperparameter, unless poor model fit is 
+evident and the data has high signal to noise ratio.
+
+As the model generates point estimates of parameters $\mu$ and $\sigma^2$, we
+also assess how well these parameters are estimated:
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.8\textwidth]{fig/bias_adapt.pdf}
+\end{center}
+
+Estimates of $\mu$ are unbiased (though it is seldom of interest).
+However, $\sigma^2$ estimates are positively biased.
+This positive bias of the observation error appears critical for
+overall model calibration, because fixing the $\sigma^2$ parameter to the known
+growth-truth value severely compromises the empirical coverage probability
+(with or without hyperparameter tuning):
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_adapt_snr-10_fixed-sigma.pdf}
+\end{center}
+
+Since the primary quantity of interest is the latent difference $f$, we thus
+**do not recommend** fixing the observation error parameter $\sigma^2$, even if 
+it can be accurately estimated by another method.
+
+Diagnosis of model fit on real data is difficult, as the latent differences
+can be rarely (or never) observed, when the response is observed for both case 
+and control at exactly the same predictor value.^[
+In the setting where the predictor values are the same for case and control,
+our model can still offer the advantage of capturing the correlation
+structure among data points across the predictor values and avoiding the
+problematic assumption that the responses are marginally independent.
+]
+
+We **recommend** examining the residual difference between the estimated response
+($\hat{y} = \hat{\mu} + \hat{f}_j g_j$) and the observed response ($y$), which
+can be informative in revealing potential regions where the latent difference 
+estimates deviate from the underlying truth.
+
+Such poor fitting regions are characterized by residuals that are strikingly 
+different between case and control (e.g. regions $[4, 6], [7, 8]$ in the 
+following plot).
+In general, response estimates are biased, but latent differences can be
+accurately estimated as long as the bias is consistent beteen case and control.
+In turn, inconsistent residuals between case and control points to potential
+poor estimation of the latent difference.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.65\textwidth]{fig/fit_adapt_snr-10.pdf}
+\end{center}
+
+Remedies to poor regional fit including: hyperparameter tuning, splitting the 
+data series into segments (though model estimates at boundaries can be poor),
+and, if possible, increase the sampling density.
 
 # References
