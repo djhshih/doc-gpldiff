@@ -1,5 +1,5 @@
 ---
-title: "Gaussian Process Latent Difference"
+title: "Gpldiffcn: Gaussian process latent difference for comparative copy-number analysis"
 author: "David J. H. Shih"
 date: '`r format(Sys.Date())`'
 output: pdf_document
@@ -9,33 +9,104 @@ header-includes:
   - \usepackage{bm}
 ---
 
-# Problem
+# Biological Problem
 
-We wish to compare copy-number amplification (or deletion) summary profiles of a case cohort (e.g. primary tumour) compared to a control cohort (brain metastasis or recurrent tumour).
+We wish to compare copy-number amplification (or deletion) group summary profile
+of acase cohort (e.g. metastatic or recurrent cancers) compared to that of a 
+control cohort (e.g. primary cancer). Given log copy-number profiles $r_{ij}$ 
+for samples $1 < i < N$ across loci $1 < j < M$, we can first compute the group 
+summary amplification and deletion profiles by summing across samples:
+
+$$
+\begin{aligned}
+y^{amp}_{j} &= \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} > 0.1) \\
+y^{del}_{j} &= -\sum_{i} r_{ij} \, \mathrm{I}(r_{ij} < -0.1)
+\end{aligned}
+$$
+Then, we aim to compare the group summary profiles^[
+Although individual copy-number profiles are discrete, the group profile
+marginalized across samples tends toward a continuous distribution as the
+sample size increases.] 
+of the case cohort to the control cohort in order to identify regions that are 
+more frequently amplified (or deleted) in cases compared to control.
+However, two complications arise during this comparison:
+
+1. Summary values at nearby genomic positions are positively correlated and 
+cannot be treated as independent.
+2. The genomic loci positions can be different between case and control, due
+to various factors including platform differences and cohort-specific
+summary profile normalization.
+
+In particular, we wish to substitute the basic group summary scores computed by 
+the above equations with the GISTIC group summary scores [@mermel11]. 
+GISTIC scores can better capture focal copy-number events that occur above 
+background by deconvoluting individual copy-number profiles into focal and broad 
+events (e.g. chromosomal arm gains and losses).
+However, as a result of this procedure,
+the scores are computed at different genomic positions for each cohort,
+even if the two cohorts were assessed on the same technological platform.
+
+To address both complications, we use a Gaussian process model to estimate the 
+latent (unobserved) differences in summary profiles between the case and control 
+cohorts in order to identify significant focal regions of differences.
+For example, the summary amplification profiles of two lung adenocarcinoma
+cohorts are broadly similar, and we wish to detect focal differences, which
+are difficult to observe:
 
 \smallskip
 \includegraphics[width=\textwidth]{fig/pkb-tcga-luad_gistic_genome_amp.pdf}
 
-Effectively, we have a series of tuples $(x_j, y_j) \; \forall j \in \{1 ... J\}$ for a case cohort and a case cohort. Independent and dependent variables are both continuous.
+
+# Conceptualized Problem
+
+We observe a series of tuples $(x_j, y_j, g_j) \; \forall j \in \{1 ... J\}$, 
+where $x_j$ is the predictor value (e.g. time, position), 
+$y_j$ is the response value, and 
+$g_j$ indicates the group for which the data is observed.
+$x_j$ and $y_j$ are continuous.
+Consider the below ground-truth data series for the two cohorts:
 
 \smallskip
 \begin{center}
-\includegraphics[width=0.6\textwidth]{fig/truth-data.pdf}
+\includegraphics[width=\textwidth]{fig/truth-data.pdf}
 \end{center}
 
-However, the data series are observed with noise and missing observations.
+The observed data have both measurement error and missing observations:
 
 \smallskip
 \begin{center}
-\includegraphics[width=0.6\textwidth]{fig/observed-data.pdf}
+\includegraphics[width=\textwidth]{fig/observed-data.pdf}
 \end{center}
 
-We aim to recover the latent difference between the two data series with credible intervals.
+The predictor variable is not necessarily observed at regular intervals, and the 
+response variable is observed with noise. At each predictor value, the response
+is only observed for one of the two groups (the colour of each vertical bar 
+indicates the group for which the response is observed at each predictor value).
+
+If we were to observe the missing data, the solution is simple: we can simply 
+compute differences at each predictor value and account for measurement error.
 
 \smallskip
 \begin{center}
-\includegraphics[width=0.6\textwidth]{fig/estimated-diff.pdf}
+\includegraphics[width=\textwidth]{fig/hidden-data.pdf}
 \end{center}
+
+However, a model that first infer the missing response value in order to 
+compute the latent difference would need to estimate many more hidden variables 
+than the number of observed response variables. To reduce the number of hidden 
+variables, we wish to directly recover the latent difference between the two 
+data series. Ultimately, we would like to identify significant regions of
+positive difference and estimate the region-level posterior probability 
+(shaded horizontal bars):
+
+\smallskip
+\begin{center}
+\includegraphics[width=\textwidth]{fig/estimated-diff.pdf}
+\end{center}
+
+Ideally, we would like to make minimal assumptions regarding the functional 
+form of the latent difference. The Gaussian process model therefore fits
+this problem well.
 
 \newpage
 
@@ -43,7 +114,7 @@ We aim to recover the latent difference between the two data series with credibl
 
 ### Data
 
-- index $j \in \{1 ... J\}$
+- index $j \in \{1 \dots J\}$
 - positions $x \in \mathbb{R}^J$
 - responses $y \in \mathbb{R}^J$
 - memberships $g \in \left\{-0.5, +0.5 \right\}^J$
@@ -51,7 +122,7 @@ We aim to recover the latent difference between the two data series with credibl
 ### Parameters
 
 - latent group differences $f \in \mathbb{R}^J$
-- overall offset $\mu$
+- global mean offset $\mu$
 - observation error $\sigma^2$
 
 $$
@@ -64,17 +135,20 @@ f &\sim MultiNormal \left( 0, \Sigma \right)
 $$
 where $\Sigma_{jj'} = k(x_j, x_{j'})$ is the Gaussian process covariance matrix
 
-Under this model, we **assume** that nearby positions have correlated responses. That is, $x_{j}$ and $x_{j'}$ are similar $\Longrightarrow$ $y_{j}$ and $y_{j'}$ are similar. We thus model latent differences $f$ as draws from a Gaussian process.
+Under this model, we **assume** that nearby positions have correlated responses.
+That is, $x_{j}$ and $x_{j'}$ are similar implies that $y_{j}$ and $y_{j'}$ are 
+similar.
 
-We define mean function $m(x) = 0$ and covariance function
+We thus model latent differences $f$ as draws from a Gaussian process with mean 
+function $\mathit{m}(x) = 0$ and covariance function
 $$
-k(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert \right),
+\mathit{k}(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert \right),
 $$
-and sample functions $f$ from a Gaussian process:
+and sample functions $\mathit{f}$ from a Gaussian process:
 $$
-f \sim GaussianProcess \left( m, k \right)
+\mathit{f} \sim GaussianProcess \left( \mathit{m}, \mathit{k} \right)
 $$
-Equivalently,
+Equivalently, latent differences $f$ follow the Gaussian distribution:
 $$
 f \sim MultiNormal \left( 0, \Sigma \right)
 $$
@@ -99,7 +173,7 @@ $$
 $$
 f \mid y \sim Normal(\hat{f}, \hat{V})
 $$
-where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximinated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
+where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
 $$
 \begin{aligned}
 \hat{V}^{-1} &= - \nabla \nabla \, \log P \left( f \mid y \right) \; \rvert_{f = \hat{f}} \\
@@ -115,7 +189,7 @@ Given the fitted model, differential regions were detected using an approach sim
 1. Identify differential regions:
     a. Identify candidate contiguous region $[l, k]$ s.t. $P \left( f_j > 0 \mid y \right) > 0.95 \quad \forall \; j \in [l, k]$.
     b. Calculate the posterior probability $P \left( \bar{f}_{[l, k]} > 0 \mid y \right)$ for each candidate region.
-2. Control for Bayesian false discovery rate using the posterior probability of each region using the Muller-Parmigiani-Rice method [@muller06].
+2. Control for Bayesian false discovery rate using the posterior probability of each region using the M\"uller-Parmigiani-Rice method [@muller06].
 
 
 # Derivations
@@ -139,8 +213,8 @@ Define $y = (y_j)_{j = 1}^{J}$. The log likelihood of the model is
 $$
 \begin{aligned}
 \log P \left( y \mid \mu, \sigma, f, g \right)
-  &= \sum_{j = 1}^{J} -\frac{1}{2} \log(2 \pi) - \log(\sigma) - \frac{1}{2} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2 \\
-  &= -\frac{J}{2} \log(2 \pi) - J \log(\sigma) - \frac{1}{2} \sum_{j = 1}^{J} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2
+  &= \sum_{j = 1}^{J} -\frac{1}{2} \log(2 \pi) - \frac{1}{2}\log(\sigma^2) - \frac{1}{2} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2 \\
+  &= -\frac{J}{2} \log(2 \pi) - \frac{J}{2} \log(\sigma^2) - \frac{1}{2} \sum_{j = 1}^{J} \left( \frac{y_j - \mu - f_j g_j}{\sigma} \right)^2
 \end{aligned}
 $$
 
@@ -157,30 +231,30 @@ $$
 \log P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
 $$
 
-Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we multiplfy the log likelihood with the log priors to derive an full joint density $\log P \left( f, \mu, \sigma^2, y \right) = \psi \left( \cdot \right)$ where
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( y, \mu, \sigma^2, f \right) = \psi \left( \cdot \right)$ where
 $$
 \psi \left( \cdot \right) =
-- J \log(\sigma) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
+- \frac{J}{2} \log(\sigma^2) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
 - \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
 - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
-- (2 \alpha + 2) \log( \sigma ) - \frac{\beta}{\sigma^2}
+- (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
 $$
 
-Define $\bm{1}$ as column vector of ones and $G = \text{diag}(g)$, then
+Define $\bm{1}$ as column vector of ones and $G = I g$, then
 $$
 \begin{aligned}
 \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
 &= (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \\
-&= y^\top y + \mu^2 + f^\top G^2 f - 2 \mu y^\top \bm{1} - 2 y^\top G f + 2 \mu \bm{1}^\top G f
+&= y^\top y + J \mu^2 + f^\top G^2 f - 2 \mu y^\top \bm{1} - 2 y^\top G f + 2 \mu \bm{1}^\top G f
 \end{aligned}
 $$
 Rearranging gives
 $$
 \psi \left( \cdot \right) =
-- (J + 2 \alpha + 2) \log(\sigma) - \frac{\beta}{\sigma^2}
+- (\frac{J}{2} + \alpha + 1) \log(\sigma^2) - \frac{\beta}{\sigma^2}
 - \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
 - \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
-- \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+- \frac{1}{2} \log(\tau^2) - \frac{1}{2} \frac{\mu^2}{\tau^2}
 $$
 
 The maximum a posteriori of each parameter is obtained by solving the partial derivatives of the joint density with respect to each parameter.
@@ -194,18 +268,18 @@ $$
 - \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) 
 - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2 
 \right] \\
-&=- \frac{1}{2 \sigma^2} ( 2 \mu - 2 \bm{1}^\top y + 2 \bm{1}^\top G f) - \frac{\mu}{\tau^2} \\
-&= \frac{\bm{1}^\top y - \bm{1}^\top G f}{\sigma^2} - \frac{\mu}{\sigma^2} - \frac{\mu}{\tau^2} \\
-&= \frac{\bm{1}^\top (y - G f)}{\sigma^2} - \mu \left( \frac{1}{\sigma^2} + \frac{1}{\tau^2} \right) \\
-&= \frac{1}{\sigma^2} \bm{1}^\top (y - G f) - \frac{1}{\sigma^2} \left( \frac{\tau^2 + \sigma^2}{\tau^2} \right) \mu 
+&=- \frac{1}{2 \sigma^2} ( 2 J \mu - 2 \bm{1}^\top y + 2 \bm{1}^\top G f) - \frac{\mu}{\tau^2} \\
+&= \frac{\bm{1}^\top y - \bm{1}^\top G f}{\sigma^2} - \frac{J \mu}{\sigma^2} - \frac{\mu}{\tau^2} \\
+&= \frac{\bm{1}^\top (y - G f)}{\sigma^2} - \mu \left( \frac{J}{\sigma^2} + \frac{1}{\tau^2} \right) \\
+&= \frac{1}{\sigma^2} \bm{1}^\top (y - G f) - \frac{1}{\sigma^2} \left( \frac{J \tau^2 + \sigma^2}{\tau^2} \right) \mu 
 \stackrel{set}{=} 0
 \end{aligned}
 $$
 Therefore,
 $$
 \begin{aligned}
-\hat{\mu} &= \frac{\tau^2}{\tau^2 + \sigma^2} \bm{1}^\top (y - G f) \\
-&= \frac{\tau^2}{\tau^2 + \sigma^2} \sum_{j = 1}^J y_j - g_j f_j
+\hat{\mu} &= \frac{\tau^2}{J \tau^2 + \sigma^2} \bm{1}^\top (y - G f) \\
+&= \frac{\tau^2}{J \tau^2 + \sigma^2} \sum_{j = 1}^J y_j - g_j f_j
 \end{aligned}
 $$
 
@@ -233,8 +307,7 @@ $$
 $$
 Therefore,
 $$
-\hat{\sigma} = \frac{ \beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) } { \frac{J}{2} + \alpha + 1 }
-> 0
+\hat{\sigma^2} = \frac{ \beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) } { \frac{J}{2} + \alpha + 1 }
 $$
 
 For $f$,
@@ -279,5 +352,315 @@ $$
 \hat{V} = (-H)^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}
 $$
 
+
+# Hyperparameter estimation
+
+With appropriate scaling of data points $(x_j, y_j)$, most hyperparameters 
+can be set to reasonable default values.
+However, reasonable values of length-scale parameter $\lambda^2$ and 
+amplitude parameter $\nu^2$ of the kernel function can depend on the
+signal-to-noise ratio of the data. We hence describe a method for estimating
+these hyperparameters based on the empirical Bayes approach: we seek to maxmize
+the marginal likelihood of the data $P \left(y \mid x \right)$.
+
+## Approach A
+
+Accordingly, there are three parameters that need to be marginalized out of the 
+likelihood:
+$$
+P \left( y \mid x \right) = 
+\int \int \int
+P \left( y \mid x, \mu, \sigma^2, f \right) 
+P \left( \mu \right) P \left( \sigma^2 \right) P \left( f \right)
+d \mu \, d \sigma^2 \, df
+$$
+By completing the square, $\mu$ can be marginalized out of the joint density to 
+give:
+$$
+P \left( y \mid x \right) = 
+\int \int
+(2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J}{2}}
+a^{-\frac{1}{2}}
+\exp \left[-\frac{1}{2} \left( c - \frac{b^2}{4a} \right)\right]
+(\tau^2)^{-\frac{1}{2}}
+P \left( \sigma^2 \right) P \left( f \right)
+d \sigma^2 \, df
+$$
+where
+$$
+\begin{aligned}
+a &= \frac{J}{\sigma^2} + \frac{1}{\tau^2} \\
+b &= \frac{2}{\sigma^2} (y - G f)^\top \bm{1} \\
+c &= \frac{1}{\sigma^2} (y - G f)^\top (y - G f)
+\end{aligned}
+$$
+By making the approximation that $J \tau^2 \gg \sigma^2$, we can also readily
+integrate out $\sigma^2$ to yield
+$$
+P \left( y \mid x \right) \simeq
+\int
+k_1 \beta_1^{-\alpha_1} \Gamma(\alpha_1)
+d f
+$$
+where
+$$
+\begin{aligned}
+k_1 &= (2 \pi)^{-\frac{J}{2}} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1} P \left( f \right) \\
+\alpha_1 &= \alpha + \frac{J}{2} \\
+\beta_1 &= \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right)
+\end{aligned}
+$$
+Rearranging gives
+$$
+P \left( y \mid x \right) \simeq
+k_2
+\int
+e^{-\frac{1}{2} f^\top \Sigma^{-1} f}
+\left( \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right) \right)^{- (\alpha + \frac{J}{2})}
+d f
+\tag{P1}
+$$
+where
+$$
+k_2 = (2 \pi)^{-J} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \Sigma |^{-\frac{1}{2}}
+$$
+However, this integration has no closed-form solution.
+Since $f \in \mathbb{R}^J$, numerical integration will require iterative
+integration over $J$ variables, which is computationally intensive for large $J$.
+Since the marginal likelihood would need to be evaluated repeated during
+hyperparameter optimization, the high computational cost makes this numeric
+integration impractical.
+
+Define the above integrand as $h(f)$, we can try to approximate 
+$\bar{h}(f) = \log h(f)$ by using the second order Taylor expansion around the 
+maximum $\hat{f}$ of $h(f)$: 
+$$
+\begin{aligned}
+\bar{h}(f) &\simeq \bar{h}(\hat{f}) + (f - \hat{f}) \nabla\bar{h}(\hat{f}) +
+\frac{1}{2} (f - \hat{f})^\top \nabla \nabla \bar{h}(\hat{f}) (f - \hat{f}) \\
+&= \bar{h}(\hat{f}) +
+\frac{1}{2} (f - \hat{f})^\top \nabla \nabla \bar{h}(\hat{f}) (f - \hat{f})
+\end{aligned}
+$$
+However, the optimum $\hat{f}$ of $h(f)$ has no closed-form expression:
+$$
+\frac{\partial \bar{h}(f)}{\partial f^\top} =
+- \Sigma^{-1} f
+- \frac{ (\alpha + \frac{J}{2} ) \left( G^2 f - G y + \frac{1}{J} (y - G f)^\top \bm{1} \, \mathrm{diag}(G) \right) }
+       { \beta + \frac{1}{2} (y - G f)^\top (y - G f) - \frac{1}{J} ( (y - G f)^\top \bm{1} )^2 } 
+\stackrel{set}{=} 0
+\tag{P2}
+$$
+Without a closed-form expression of $\hat{f}$, Taylor expansion of the integrand
+cannot produce an approximate analytical solution to the integration of $f$ in
+order to derive the marginal likelihood.
+
+## Approach B
+
+While integrations of $\mu$ and $\sigma^2$ are straight-forward, the resulting
+expression renders the integration of $f$ difficult. Therefore,
+we propose to substitute $\mu$ and $\sigma^2$ by their respective optimal values
+$\hat{\mu}$ and $\hat{\sigma^2}$ that maximize the joint log density $\psi(\cdot)$:
+
+$$
+\begin{aligned}
+P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right) 
+&= \int P \left( y, \hat{\mu}, \hat{\sigma^2}, f \mid x \right) d f \\
+&= \int \exp \left[ \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right) \right] d f
+\end{aligned}
+$$
+We can approximate $\psi(f) \triangleq \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right)$
+by second-order Taylor expansion around the optimal $\hat{f}$:
+$$
+\begin{aligned}
+P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)
+\simeq Q \left( y \mid x \right) &\triangleq
+\int \exp \left[ \psi\left( \hat{f} \right) + \frac{1}{2} (f - \hat{f})^\top \nabla \nabla \psi(\hat{f}) (f - \hat{f}) \right] d f \\
+&= \exp \left[ \psi\left( \hat{f} \right) \right] \int \exp \left[ - \frac{1}{2} (f - \hat{f})^\top \hat{V}^{-1} (f - \hat{f}) \right] d f \\
+&= \exp \left[ \psi\left( \hat{f} \right) \right] (2 \pi)^{\frac{J}{2}} | \hat{V} |^{\frac{1}{2}}  \\
+\end{aligned}
+$$
+where $\hat{V} = (- \nabla \nabla \psi(\hat{f}))^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}$.
+
+Therefore,
+$$
+\begin{aligned}
+\log \, Q \left( y \mid x \right)
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log | \Sigma |
+- \frac{J}{2} \log (2 \pi) + \frac{J}{2} \log (2 \pi) - \frac{1}{2} \log | \hat{V}^{-1} | \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \hat{V}^{-1} | \right) \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \Sigma^{-1} + \frac{1}{\sigma^2} G^2 | \right) \\
+&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right)
+- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} - \frac{1}{2} \log \left| I + \Sigma \frac{1}{\sigma^2} G^2 \right| \\
+\end{aligned}
+$$
+where
+$$
+\log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) = 
+- \left(\frac{J}{2} + \alpha + 1\right) \log(\hat{\sigma^2}) - \frac{\beta}{\hat{\sigma^2}}
+- \frac{1}{2 \hat{\sigma^2}} \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)^\top \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)
+- \frac{1}{2} \log(\tau^2) -\frac{1}{2} \frac{\hat{\mu}^2}{\tau^2}
+$$
+
+Define $\bar{q}(y \mid x, \phi) \triangleq \log \, Q \left( y \mid x \right)$ 
+so that the dependence on hyperparameters $\phi$ consisting of 
+$\lambda^2$ and $\nu^2$ is now explicitly indicated.
+We can obtain the hyperparameter values that maximize
+$Q \left( y \mid x \right)$ with respect to each hyperparameter $\phi_k$:
+$$
+\frac{ \partial \bar{q}(y \mid x, \phi) }{ \partial \phi_k }
+= - \frac{1}{2} \hat{f}^\top \Sigma^{-1} \frac{\partial \Sigma}{\partial \phi_k} \Sigma^{-1} \hat{f} 
+- \frac{1}{2} \mathrm{tr} \left[ \left(I + \Sigma \frac{1}{\sigma^2} G^2\right)^{-1} \frac{\partial \Sigma}{\partial \phi_k} \frac{1}{\sigma^2} G^2 \right]
+$$
+Recall
+$$
+\Sigma_{ij} = \nu^2 \exp \left[ - \frac{1}{2 \lambda^2} || x_i - x_j ||^2 \right]
+$$
+
+Therefore,
+$$
+\frac{ \partial \Sigma_{ij} }{ \partial \nu^2 }
+= \exp \left[ - \frac{1}{2 \lambda^2} || x_i - x_j ||^2 \right]
+= \frac{1}{\nu^2} \Sigma_{ij}
+$$
+and
+$$
+\frac{ \partial \Sigma_{ij} }{ \partial \lambda^2 }
+= \Sigma_{ij} \left[ \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2 \right]
+$$
+Finally, the partial derivative matrices required for the hyperparameter 
+gradients are
+$$
+\begin{aligned}
+\frac{ \partial \Sigma }{ \partial \nu^2} &= \frac{1}{\nu^2} \Sigma \\
+\frac{ \partial \Sigma }{ \partial \lambda^2} &= \Sigma \odot E
+\end{aligned}
+$$
+where $\odot$ indicates the element-wise (Hadamard) product and
+$E_{ij} = \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2$.
+
+While there are no closed-form expressions for optimal values of
+$\nu^2$ and $\lambda^2$,
+we can use their gradients to iteratively ascend 
+$Q \left( y \mid x \right) \simeq P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
+in order to compute the optimal hyperparameter values.
+
+In each iteration of hyperparameter optimization, the values $\hat{\mu}$ and 
+$\hat{\sigma^2}$ that maximize the joint log density is substituted into 
+$P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
+(whereas $f$ is margianlized out by Laplace approximation),
+making this objective function effectively the profile likelihood, though
+it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
+
+# Implementation
+
+To avoid numerical difficulties, we follow recommendations by [@rasmussen05]
+whenever we compute matrices of the form
+$$
+(K^{-1} + D)^{-1}
+$$
+where $D$ is a diagonal matrix and $K$ is a symmetric positive semidefinite matrix. 
+
+Namely, we compute
+$$
+(K^{-1} + D)^{-1} = K - K D^{\frac{1}{2}} B^{-1} D^{\frac{1}{2}} K
+$$
+where $B = I + D^{\frac{1}{2}} K D^{\frac{1}{2}}$
+is symmetric positive definite.
+
+\newpage
+
+# Evaluation
+
+We evaluate our model fitting algorithms using simulated data with known ground
+truth. Our primary measure for model calibration is the coverage probability of 
+credible interval of the latent difference: does the empirical coverage 
+probability match the target confidence level?
+
+In each simulation round, each ground-truth data series is simulated by fitting 
+a spline through a set of data points for which the response value is drawn from
+$Beta(0.5, 0.5)$. After adding $Normal(0, 0.05)$ noise to the data,
+one of each case-control pair of points was withheld as missing data, then
+our model is fitted to the resulting observed data, using default
+hyperparameter values or optimized values found by maximizing the
+profile likehood.
+
+Using default hyperparameter values, the model emits reasonably calibrated
+empirical coverage proabilities:
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_nadapt.pdf}
+\end{center}
+
+After hyperparameter tuning, the empirical coverage probabilities become better
+calibrated at lower confidence levels but worsens for higher confidence levels.
+The model fit remains well-calibrated, nonetheless.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_adapt.pdf}
+\end{center}
+
+Taken together with the computational cost of hyperparameter tuning, we 
+therefore **do not recommend** tuning the hyperparameter, unless poor model fit is 
+evident and the data has high signal to noise ratio.
+
+As the model generates point estimates of parameters $\mu$ and $\sigma^2$, we
+also assess how well these parameters are estimated:
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.8\textwidth]{fig/bias_adapt.pdf}
+\end{center}
+
+Estimates of $\mu$ are unbiased (though it is seldom of interest).
+However, $\sigma^2$ estimates are positively biased.
+This positive bias of the observation error appears critical for
+overall model calibration, because fixing the $\sigma^2$ parameter to the known
+growth-truth value severely compromises the empirical coverage probability
+(with or without hyperparameter tuning):
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.4\textwidth]{fig/coverage_adapt_snr-10_fixed-sigma.pdf}
+\end{center}
+
+Since the primary quantity of interest is the latent difference $f$, we thus
+**do not recommend** fixing the observation error parameter $\sigma^2$, even if 
+it can be accurately estimated by another method.
+
+Diagnosis of model fit on real data is difficult, as the latent differences
+can be rarely (or never) observed, when the response is observed for both case 
+and control at exactly the same predictor value.^[
+In the setting where the predictor values are the same for case and control,
+our model can still offer the advantage of capturing the correlation
+structure among data points across the predictor values and avoiding the
+problematic assumption that the responses are marginally independent.
+]
+
+We **recommend** examining the residual difference between the estimated response
+($\hat{y} = \hat{\mu} + \hat{f}_j g_j$) and the observed response ($y$), which
+can be informative in revealing potential regions where the latent difference 
+estimates deviate from the underlying truth.
+
+Such poor fitting regions are characterized by residuals that are strikingly 
+different between case and control (e.g. regions $[4, 6], [7, 8]$ in the 
+following plot).
+In general, response estimates are biased, but latent differences can be
+accurately estimated as long as the bias is consistent beteen case and control.
+In turn, inconsistent residuals between case and control points to potential
+poor estimation of the latent difference.
+
+\smallskip
+\begin{center}
+\includegraphics[width=0.65\textwidth]{fig/fit_adapt_snr-10.pdf}
+\end{center}
+
+Remedies to poor regional fit including: hyperparameter tuning, splitting the 
+data series into segments (though model estimates at boundaries can be poor),
+and, if possible, increase the sampling density.
 
 # References
