@@ -1,5 +1,5 @@
 ---
-title: "Gpldiffcn: Gaussian process latent difference for comparative copy-number analysis"
+title: "Supplementary information for CNGPLD: Case-control copy-number analysis using Gaussian process latent difference"
 author: "David J. H. Shih"
 date: '`r format(Sys.Date())`'
 output: pdf_document
@@ -9,12 +9,12 @@ header-includes:
   - \usepackage{bm}
 ---
 
-# Biological Problem
+# Motivation
 
 We wish to compare copy-number amplification (or deletion) group summary profile
-of acase cohort (e.g. metastatic or recurrent cancers) compared to that of a 
+of a case cohort (e.g. metastatic or recurrent cancers) compared to that of a 
 control cohort (e.g. primary cancer). Given log copy-number profiles $r_{ij}$ 
-for samples $1 < i < N$ across loci $1 < j < M$, we can first compute the group 
+for samples $1 < i < N$ across loci $1 < j < J$, we can first compute the group 
 summary amplification and deletion profiles by summing across samples:
 
 $$
@@ -127,10 +127,10 @@ this problem well.
 
 $$
 \begin{aligned}
-y_j &\sim Normal \left( \mu + f_j g_j, \sigma^2 \right) \\
-\mu &\sim Normal \left( 0, \tau^2 \right) \\
-\sigma^2 &\sim InvGamma \left( \alpha, \beta \right) \\
-f &\sim MultiNormal \left( 0, \Sigma \right)
+y_j &\sim \text{Normal} \left( \mu + f_j g_j, \sigma^2 \right) \\
+\mu &\sim \text{Normal} \left( 0, \tau^2 \right) \\
+\sigma^2 &\sim \text{InvGamma} \left( \alpha, \beta \right) \\
+f &\sim \text{MultiNormal} \left( 0, \Sigma \right)
 \end{aligned}
 $$
 where $\Sigma_{jj'} = k(x_j, x_{j'})$ is the Gaussian process covariance matrix
@@ -146,11 +146,11 @@ $$
 $$
 and sample functions $\mathit{f}$ from a Gaussian process:
 $$
-\mathit{f} \sim GaussianProcess \left( \mathit{m}, \mathit{k} \right)
+\mathit{f} \sim \text{GaussianProcess} \left( \mathit{m}, \mathit{k} \right)
 $$
 Equivalently, latent differences $f$ follow the Gaussian distribution:
 $$
-f \sim MultiNormal \left( 0, \Sigma \right)
+f \sim \text{MultiNormal} \left( 0, \Sigma \right)
 $$
 
 
@@ -163,15 +163,15 @@ Model parameters were estimated using the iterated conditional mode method (coor
 2. Repeat until convergence:
 $$
 \begin{aligned}
-\hat{f} \leftarrow argmax_f P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \\ 
-\hat{\mu} \leftarrow argmax_{\mu} P \left(\mu \mid y, \hat{f}, \hat{\sigma}^2, \Sigma \right) \\
-\hat{\sigma}^2 \leftarrow argmax_{\sigma^2} P \left(\sigma^2 \mid y, \hat{f}, \hat{\mu}, \Sigma \right)
+\hat{f} \leftarrow \text{argmax}_f P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \\ 
+\hat{\mu} \leftarrow \text{argmax}_{\mu} P \left(\mu \mid y, \hat{f}, \hat{\sigma}^2, \Sigma \right) \\
+\hat{\sigma}^2 \leftarrow \text{argmax}_{\sigma^2} P \left(\sigma^2 \mid y, \hat{f}, \hat{\mu}, \Sigma \right)
 \end{aligned}
 $$
 
 3. Approximate posterior distribution of $f$ by Laplace's method
 $$
-f \mid y \sim Normal(\hat{f}, \hat{V})
+f \mid y \sim \text{Normal}(\hat{f}, \hat{V})
 $$
 where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
 $$
@@ -199,14 +199,14 @@ Here we provide the derivation of the maximum a posterior estimators $\hat{\mu}$
 Recall density functions of the normal, inverse gamma, and multivariate normal distributions:
 
 $$
-Normal \left( x \mid \mu, \sigma^2 \right) = \frac{1}{\sqrt{2 \pi \sigma^2}} e^{\frac{-(x - \mu)^2}{2 \sigma^2}
+\text{Normal} \left( x \mid \mu, \sigma^2 \right) = \frac{1}{\sqrt{2 \pi \sigma^2}} e^{\frac{-(x - \mu)^2}{2 \sigma^2}
 }
 $$
 $$
-InvGamma \left( x \mid \alpha, \beta \right) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{-(\alpha + 1)} e^{-\frac{\beta}{x}}
+\text{InvGamma} \left( x \mid \alpha, \beta \right) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{-(\alpha + 1)} e^{-\frac{\beta}{x}}
 $$
 $$
-MultiNormal \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} \lvert \Sigma \rvert^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
+\text{MultiNormal} \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} \lvert \Sigma \rvert^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
 $$
 
 Define $y = (y_j)_{j = 1}^{J}$. The log likelihood of the model is
@@ -362,6 +362,7 @@ amplitude parameter $\nu^2$ of the kernel function can depend on the
 signal-to-noise ratio of the data. We hence describe a method for estimating
 these hyperparameters based on the empirical Bayes approach: we seek to maxmize
 the marginal likelihood of the data $P \left(y \mid x \right)$.
+We consider two possible approaches.
 
 ## Approach A
 
@@ -555,7 +556,7 @@ $P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
 making this objective function effectively the profile likelihood, though
 it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
 
-# Implementation
+# Implementation remark
 
 To avoid numerical difficulties, we follow recommendations by [@rasmussen05]
 whenever we compute matrices of the form
@@ -573,7 +574,7 @@ is symmetric positive definite.
 
 \newpage
 
-# Evaluation
+# Evaluation of model fit
 
 We evaluate our model fitting algorithms using simulated data with known ground
 truth. Our primary measure for model calibration is the coverage probability of 
@@ -582,7 +583,7 @@ probability match the target confidence level?
 
 In each simulation round, each ground-truth data series is simulated by fitting 
 a spline through a set of data points for which the response value is drawn from
-$Beta(0.5, 0.5)$. After adding $Normal(0, 0.05)$ noise to the data,
+$\text{Beta} \left(0.5, 0.5\right)$. After adding $\text{Normal}\left(0, 0.05\right)$ noise to the data,
 one of each case-control pair of points was withheld as missing data, then
 our model is fitted to the resulting observed data, using default
 hyperparameter values or optimized values found by maximizing the
