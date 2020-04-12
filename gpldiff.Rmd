@@ -19,8 +19,8 @@ summary amplification and deletion profiles by summing across samples:
 
 $$
 \begin{aligned}
-y^{amp}_{j} &= \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} > 0.1) \\
-y^{del}_{j} &= -\sum_{i} r_{ij} \, \mathrm{I}(r_{ij} < -0.1)
+y^{amp}_{j} &= \frac{1}{N} \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} > 0.1) \\
+y^{del}_{j} &= - \frac{1}{N} \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} < -0.1)
 \end{aligned}
 $$
 Then, we aim to compare the group summary profiles^[
