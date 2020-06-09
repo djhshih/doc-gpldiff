@@ -2,12 +2,15 @@
 title: "Supplementary information for CNGPLD: Case-control copy-number analysis using Gaussian process latent difference"
 author: "David J. H. Shih"
 date: '`r format(Sys.Date())`'
-output: pdf_document
 bibliography: gpldiff.bib
-header-includes:
-  - \usepackage{amsmath}
-  - \usepackage{bm}
+output:
+  pdf_document:
+    includes:
+      in_header: math.sty
 ---
+
+\newcommand\latexcode[1]{#1}
+
 
 # Motivation
 
@@ -19,10 +22,16 @@ summary amplification and deletion profiles by summing across samples:
 
 $$
 \begin{aligned}
-y^{amp}_{j} &= \frac{1}{N} \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} > 0.1) \\
-y^{del}_{j} &= - \frac{1}{N} \sum_{i} r_{ij} \, \mathrm{I}(r_{ij} < -0.1)
+y^{\text{amp}}_{j} &= \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} > \rho) \\
+y^{\text{del}}_{j} &= - \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} < -\rho)
 \end{aligned}
 $$
+where $\rho$ is the threshold. We originally considered summarizing $r_{ij}$ without
+exponentiation, essentially emulating GISTIC1. However, we found that exponentiating
+$r_{ij}$ yields much better signal-to-noise. Working with $\exp(r_{ij})$ ultimately
+means that the summary statistic is linear with respect to the copy-number changes.
+(GISTIC2 scores show a similar behaviour).
+
 Then, we aim to compare the group summary profiles^[
 Although individual copy-number profiles are discrete, the group profile
 marginalized across samples tends toward a continuous distribution as the
@@ -37,9 +46,9 @@ cannot be treated as independent.
 to various factors including platform differences and cohort-specific
 summary profile normalization.
 
-In particular, we wish to substitute the basic group summary scores computed by 
-the above equations with the GISTIC group summary scores [@mermel11]. 
-GISTIC scores can better capture focal copy-number events that occur above 
+In particular, we may wish to substitute the basic group summary scores computed by 
+the above equations with the GISTIC2 group summary scores [@mermel11]. 
+GISTIC2 scores can capture focal copy-number events that occur above 
 background by deconvoluting individual copy-number profiles into focal and broad 
 events (e.g. chromosomal arm gains and losses).
 However, as a result of this procedure,
@@ -55,6 +64,13 @@ are difficult to observe:
 
 \smallskip
 \includegraphics[width=\textwidth]{fig/pkb-tcga-luad_gistic_genome_amp.pdf}
+
+Our software implementation supports taking GISTIC2 scores as input or 
+taking segmentation profiles as input and computing cohort profiles 
+using the proposed scoring formulae.
+Compared to GISTIC2 scores, we find that we may be able to achieve more sensitive 
+detection of differential alterations by normalizing the copy-number data at the 
+chromosome-arm level and computing the cohort profiles using our formulae.
 
 
 # Conceptualized Problem
@@ -114,14 +130,14 @@ this problem well.
 
 ### Data
 
-- index $j \in \{1 \dots J\}$
-- positions $x \in \mathbb{R}^J$
-- responses $y \in \mathbb{R}^J$
-- memberships $g \in \left\{-0.5, +0.5 \right\}^J$
+- locus index $j \in \{1 \dots J\}$
+- positions $\mathbold{x} \in \mathbb{R}^J$
+- responses $\mathbold{y} \in \mathbb{R}^J$
+- memberships $\mathbold{g} \in \left\{-0.5, +0.5 \right\}^J$
 
 ### Parameters
 
-- latent group differences $f \in \mathbb{R}^J$
+- latent group differences $\mathbold{f} \in \mathbb{R}^J$
 - global mean offset $\mu$
 - observation error $\sigma^2$
 
@@ -130,10 +146,10 @@ $$
 y_j &\sim \text{Normal} \left( \mu + f_j g_j, \sigma^2 \right) \\
 \mu &\sim \text{Normal} \left( 0, \tau^2 \right) \\
 \sigma^2 &\sim \text{InvGamma} \left( \alpha, \beta \right) \\
-f &\sim \text{MultiNormal} \left( 0, \Sigma \right)
+\mathbold{f} &\sim \text{MultiNormal} \left( 0, \mathbold{\Sigma} \right)
 \end{aligned}
 $$
-where $\Sigma_{jj'} = k(x_j, x_{j'})$ is the Gaussian process covariance matrix
+where $\mathbold{\Sigma}_{jj'} = \mathit{k}(x_j, x_{j'})$ is the Gaussian process covariance matrix.
 
 Under this model, we **assume** that nearby positions have correlated responses.
 That is, $x_{j}$ and $x_{j'}$ are similar implies that $y_{j}$ and $y_{j'}$ are 
@@ -148,53 +164,57 @@ and sample functions $\mathit{f}$ from a Gaussian process:
 $$
 \mathit{f} \sim \text{GaussianProcess} \left( \mathit{m}, \mathit{k} \right)
 $$
-Equivalently, latent differences $f$ follow the Gaussian distribution:
+Equivalently, latent differences $\mathbold{f}$ follow the Gaussian distribution:
 $$
-f \sim \text{MultiNormal} \left( 0, \Sigma \right)
+\mathbold{f} \sim \text{MultiNormal} \left( 0, \mathbold{\Sigma} \right)
 $$
+where $\mathbold{f}[j] \equiv \mathit{f}(x_j)$.
 
 
 # Model fitting
 
 Model parameters were estimated using the iterated conditional mode method (coordinate ascent).
 
-1. Initialize $\hat{f}, \hat{\mu}, \hat{\sigma}^2$.
+1. Initialize $\hat{\mathbold{f}}, \hat{\mu}, \hat{\sigma}^2$.
 
 2. Repeat until convergence:
 $$
 \begin{aligned}
-\hat{f} \leftarrow \text{argmax}_f P \left(f \mid y, \hat{\mu}, \hat{\sigma}^2, \Sigma \right) \\ 
-\hat{\mu} \leftarrow \text{argmax}_{\mu} P \left(\mu \mid y, \hat{f}, \hat{\sigma}^2, \Sigma \right) \\
-\hat{\sigma}^2 \leftarrow \text{argmax}_{\sigma^2} P \left(\sigma^2 \mid y, \hat{f}, \hat{\mu}, \Sigma \right)
+\hat{\mathbold{f}} \leftarrow \text{argmax}_f P \left(\mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma}^2, \mathbold{\Sigma} \right) \\ 
+\hat{\mu} \leftarrow \text{argmax}_{\mu} P \left(\mu \mid \mathbold{y}, \hat{\mathbold{f}}, \hat{\sigma}^2, \mathbold{\Sigma} \right) \\
+\hat{\sigma}^2 \leftarrow \text{argmax}_{\sigma^2} P \left(\sigma^2 \mid \mathbold{y}, \hat{\mathbold{f}}, \hat{\mu}, \mathbold{\Sigma} \right)
 \end{aligned}
 $$
 
-3. Approximate posterior distribution of $f$ by Laplace's method
+3. Approximate posterior distribution of $\mathbold{f}$ by Laplace's method
 $$
-f \mid y \sim \text{Normal}(\hat{f}, \hat{V})
+\mathbold{f} \mid \mathbold{y} \sim \text{Normal}(\hat{\mathbold{f}}, \hat{\mathbold{V}})
 $$
-where $\hat{f}$ is the maximum a posteriori estimate of $f$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{V}$ is estimated by the Hessian of the log posterior,
+where $\hat{\mathbold{f}}$ is the maximum a posteriori estimate of $\mathbold{f}$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{\mathbold{V}}$ is estimated by the Hessian of the log posterior,
 $$
 \begin{aligned}
-\hat{V}^{-1} &= - \nabla \nabla \, \log P \left( f \mid y \right) \; \rvert_{f = \hat{f}} \\
-&\approx - \nabla \nabla \, \log P \left(f \mid y, \hat{\mu}, \hat{\sigma^2}, \Sigma \right) \; \rvert_{f = \hat{f}}
+\hat{\mathbold{V}}^{-1} &= - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}} \\
+&\approx - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{\Sigma} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}}
 \end{aligned}
 $$
 
 
 # Model inference
 
-Given the fitted model, differential regions were detected using an approach similar to the Korthauer two-step procedure [@korthauer18] to control for region-level false discovery rate. Formally, the objective is to delineate all regions with positions $[l, k]$ such that $\bar{f}_{[l, k]} > 0$ with high probability:
+Given the fitted model, differential regions were detected using an approach similar to the Korthauer two-step procedure [@korthauer18] to control for region-level false discovery rate. Formally, the objective is to delineate all regions with positions $[l, k]$ such that $\bar{f}_{[l, k]} > 0$ with high probability, where $\bar{f}_{[l, k]} \equiv \frac{1}{k - l + 1} \sum_{j=l}^k f(x_j)$.
 
 1. Identify differential regions:
-    a. Identify candidate contiguous region $[l, k]$ s.t. $P \left( f_j > 0 \mid y \right) > 0.95 \quad \forall \; j \in [l, k]$.
+    a. Identify candidate contiguous region $[l, k]$ s.t. $P \left( f(x_j) > 0 \mid y \right) > 0.99 \quad \forall \; j \in [l, k]$.
     b. Calculate the posterior probability $P \left( \bar{f}_{[l, k]} > 0 \mid y \right)$ for each candidate region.
-2. Control for Bayesian false discovery rate using the posterior probability of each region using the M\"uller-Parmigiani-Rice method [@muller06].
+2. Control for Bayesian false discovery rate using the posterior probability of each region using the M\latexcode{\"{u}}ller-Parmigiani-Rice method [@muller06].
 
 
 # Derivations
 
-Here we provide the derivation of the maximum a posterior estimators $\hat{\mu}$, $\hat{\sigma^2}$, and $\hat{f}$, as well as $\hat{V}$.
+Here we provide the derivation of the maximum a posterior estimators $\hat{\mu}$, $\hat{\sigma^2}$, and $\hat{\mathbold{f}}$, as well as $\hat{\mathbold{V}}$.
+
+To simplify the notation, we denote element $j$ of the $\mathbold{f}$ latent vector as $f_j$,
+which is equivalent to $\mathit{f}(x_j)$.
 
 Recall density functions of the normal, inverse gamma, and multivariate normal distributions:
 
@@ -206,10 +226,10 @@ $$
 \text{InvGamma} \left( x \mid \alpha, \beta \right) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{-(\alpha + 1)} e^{-\frac{\beta}{x}}
 $$
 $$
-\text{MultiNormal} \left( x \mid \mu, \Sigma \right) = (2 \pi)^{-\frac{1}{2} K} \lvert \Sigma \rvert^{-\frac{1}{2}} e^{-\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu)}
+\text{MultiNormal} \left( \mathbold{x} \mid \mathbold{\mu}, \mathbold{\Sigma} \right) = (2 \pi)^{-\frac{1}{2} K} \lvert \mathbold{\Sigma} \rvert^{-\frac{1}{2}} e^{-\frac{1}{2} (\mathbold{x} - \mathbold{\mu})^\top \mathbold{\Sigma}^{-1} (\mathbold{x} - \mathbold{\mu})}
 $$
 
-Define $y = (y_j)_{j = 1}^{J}$. The log likelihood of the model is
+Define $\mathbold{y} = (y_j)_{j = 1}^{J}$. The log likelihood of the model is
 $$
 \begin{aligned}
 \log P \left( y \mid \mu, \sigma, f, g \right)
@@ -228,32 +248,38 @@ $$
 $$
 
 $$
-\log P \left( f \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\Sigma| -\frac{1}{2} f^\top \Sigma^{-1} f
+\log P \left( \mathbold{f} \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\mathbold{\Sigma}| -\frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
 $$
 
-Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( y, \mu, \sigma^2, f \right) = \psi \left( \cdot \right)$ where
+Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( \mathbold{y}, \mu, \sigma^2,\mathbold{f} \right) = \psi \left( \cdot \right)$ where
 $$
 \psi \left( \cdot \right) =
 - \frac{J}{2} \log(\sigma^2) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
-- \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
+- \frac{1}{2} \log \lvert \mathbold{\Sigma} \rvert -\frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
 - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
 - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
 $$
 
-Define $\bm{1}$ as column vector of ones and $G = I g$, then
+Define $\mathbf{1}$ as column vector of ones and $\mathbold{G} = \mathbold{I} \mathbold{g}$, then
 $$
 \begin{aligned}
 \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
-&= (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \\
-&= y^\top y + J \mu^2 + f^\top G^2 f - 2 \mu y^\top \bm{1} - 2 y^\top G f + 2 \mu \bm{1}^\top G f
+&= (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f}) \\
+&= \mathbold{y}^\top \mathbold{y} 
+  + J \mu^2 + \mathbold{f}^\top \mathbold{G}^2 \mathbold{f} 
+  - 2 \mu \mathbold{y}^\top \mathbf{1} - 2 \mathbold{y}^\top \mathbold{G} \mathbold{f} 
+  + 2 \mu \mathbf{1}^\top \mathbold{G} \mathbold{f}
 \end{aligned}
 $$
 Rearranging gives
 $$
 \psi \left( \cdot \right) =
 - (\frac{J}{2} + \alpha + 1) \log(\sigma^2) - \frac{\beta}{\sigma^2}
-- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
-- \frac{1}{2} \log \lvert \Sigma \rvert -\frac{1}{2} f^\top \Sigma^{-1} f
+- \frac{1}{2 \sigma^2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top 
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
+- \frac{1}{2} \log \lvert \mathbold{\Sigma} \rvert 
+- \frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
 - \frac{1}{2} \log(\tau^2) - \frac{1}{2} \frac{\mu^2}{\tau^2}
 $$
 
@@ -265,20 +291,26 @@ $$
 \frac{ \partial \psi }{ \partial \mu }
 &= \frac{\partial}{\partial \mu}
 \left[
-- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) 
+- \frac{1}{2 \sigma^2} (\mathbold{y} - \mu \mathbf{1} -\mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f}) 
 - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2 
 \right] \\
-&=- \frac{1}{2 \sigma^2} ( 2 J \mu - 2 \bm{1}^\top y + 2 \bm{1}^\top G f) - \frac{\mu}{\tau^2} \\
-&= \frac{\bm{1}^\top y - \bm{1}^\top G f}{\sigma^2} - \frac{J \mu}{\sigma^2} - \frac{\mu}{\tau^2} \\
-&= \frac{\bm{1}^\top (y - G f)}{\sigma^2} - \mu \left( \frac{J}{\sigma^2} + \frac{1}{\tau^2} \right) \\
-&= \frac{1}{\sigma^2} \bm{1}^\top (y - G f) - \frac{1}{\sigma^2} \left( \frac{J \tau^2 + \sigma^2}{\tau^2} \right) \mu 
-\stackrel{set}{=} 0
+&=- \frac{1}{2 \sigma^2} ( 2 J \mu - 2 \mathbf{1}^\top \mathbold{y} 
+  + 2 \mathbf{1}^\top \mathbold{G} \mathbold{f}) - \frac{\mu}{\tau^2} \\
+&= \frac{\mathbf{1}^\top \mathbold{y} - \mathbf{1}^\top \mathbold{G} \mathbold{f}}{\sigma^2} 
+  - \frac{J \mu}{\sigma^2} - \frac{\mu}{\tau^2} \\
+&= \frac{\mathbf{1}^\top (\mathbold{y} - \mathbold{G} \mathbold{f})}{\sigma^2} 
+  - \mu \left( \frac{J}{\sigma^2} + \frac{1}{\tau^2} \right) \\
+&= \frac{1}{\sigma^2} \mathbf{1}^\top (\mathbold{y} - \mathbold{G} \mathbold{f}) 
+  - \frac{1}{\sigma^2} \left( \frac{J \tau^2 + \sigma^2}{\tau^2} \right) \mu 
+\stackrel{\text{set}}{=} 0
 \end{aligned}
 $$
 Therefore,
 $$
 \begin{aligned}
-\hat{\mu} &= \frac{\tau^2}{J \tau^2 + \sigma^2} \bm{1}^\top (y - G f) \\
+\hat{\mu} &= \frac{\tau^2}{J \tau^2 + \sigma^2} \mathbf{1}^\top 
+  (\mathbold{y} - \mathbold{G} \mathbold{f}) \\
 &= \frac{\tau^2}{J \tau^2 + \sigma^2} \sum_{j = 1}^J y_j - g_j f_j
 \end{aligned}
 $$
@@ -290,66 +322,112 @@ $$
 &= \frac{\partial}{\partial \sigma^2}
 \left[
 - \left( \frac{J}{2} + \alpha + 1 \right) \log(\sigma^2) - \frac{\beta}{\sigma^2}
-- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
+- \frac{1}{2 \sigma^2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
 \right] \\
 &= - \left( \frac{J}{2} + \alpha + 1 \right) \frac{1}{\sigma^2} + \frac{\beta}{(\sigma^2)^2}
-+ \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \frac{1}{(\sigma^2)^2}
-\stackrel{set}{=} 0
++ \frac{1}{2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f}) \frac{1}{(\sigma^2)^2}
+\stackrel{\mathbold{set}}{=} 0
 \end{aligned}
 $$
 Rearranging the equation gives
 $$
 \begin{aligned}
 - \left( \frac{J}{2} + \alpha + 1 \right) + \frac{\beta}{\sigma^2}
-+ \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) \frac{1}{\sigma^2} &= 0 \\
-\beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) &= \left( \frac{J}{2} + \alpha + 1 \right) \sigma^2
++ \frac{1}{2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
+  \frac{1}{\sigma^2} &= 0 \\
+\beta
++ \frac{1}{2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
+&= \left( \frac{J}{2} + \alpha + 1 \right) \sigma^2
 \end{aligned}
 $$
 Therefore,
 $$
-\hat{\sigma^2} = \frac{ \beta + \frac{1}{2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f) } { \frac{J}{2} + \alpha + 1 }
+\hat{\sigma^2} = \frac{
+  \beta + \frac{1}{2} 
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
+} { \frac{J}{2} + \alpha + 1 }
 $$
 
-For $f$,
+For $\mathbold{f}$,
 $$
 \begin{aligned}
-\frac{ \partial \psi }{ \partial f^\top }
-&= \frac{\partial}{\partial f^\top}
+\frac{ \partial \psi }{ \partial \mathbold{f}^\top }
+&= \frac{\partial}{\partial \mathbold{f}^\top}
 \left[
-- \frac{1}{2 \sigma^2} (y - \mu \bm{1} - G f)^\top (y - \mu \bm{1} - G f)
-- \frac{1}{2} f^\top \Sigma^{-1} f
+- \frac{1}{2 \sigma^2}
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
+- \frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} f
 \right] \\
-&= \frac{\partial}{\partial f^\top}
+&= \frac{\partial}{\partial \mathbold{f}^\top}
 \left[
-- \frac{1}{2 \sigma^2} \left( f^\top G^2 f - 2 f^\top G y + 2 f^\top G \mu \bm{1} \right)
-- \frac{1}{2} f^\top \Sigma^{-1} f
+- \frac{1}{2 \sigma^2} \left(
+  \mathbold{f}^\top \mathbold{G}^2 \mathbold{f} 
+    - 2 \mathbold{f}^\top \mathbold{G} \mathbold{y} 
+    + 2 \mathbold{f}^\top \mathbold{G} \mu \mathbf{1}
+\right)
+- \frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
 \right] \\
-&= - \frac{1}{2 \sigma^2} \left( 2 G^2 f - 2 G y + 2 G \mu \bm{1} \right) - \frac{1}{2} \left( \Sigma^{-1} + (\Sigma^{-1})^\top \right) f \\
-&= \frac{1}{\sigma^2} \left( G y - G \mu \bm{1} - G^2 f \right) - \Sigma^{-1} f \\
-&= \frac{ G (y - \mu \bm{1}) }{\sigma^2} - \frac{G^2}{\sigma^2} f - \Sigma^{-1} f \\
-&= \frac{ G (y - \mu \bm{1}) }{\sigma^2} - \left( \frac{G^2}{\sigma^2} + \Sigma^{-1} \right) f
-\stackrel{set}{=} 0
+&= - \frac{1}{2 \sigma^2} \left(
+  2 \mathbold{G}^2 \mathbold{f}
+  - 2 \mathbold{G} \mathbold{y} 
+  + 2 \mathbold{G} \mu \mathbf{1}
+\right) 
+- \frac{1}{2} \left(
+  \mathbold{\Sigma}^{-1} 
+  + (\mathbold{\Sigma}^{-1})^\top 
+\right) \mathbold{f} \\
+&= \frac{1}{\sigma^2} \left(
+  \mathbold{G} \mathbold{y} - \mathbold{G} \mu \mathbf{1} 
+  - \mathbold{G}^2 \mathbold{f}
+\right) 
+- \mathbold{\Sigma}^{-1} \mathbold{f} \\
+&= \frac{ \mathbold{G} (\mathbold{y} - \mu \mathbf{1}) }{\sigma^2} 
+- \frac{\mathbold{G}^2}{\sigma^2} \mathbold{f} 
+- \mathbold{\Sigma}^{-1} \mathbold{f} \\
+&= \frac{ \mathbold{G} (\mathbold{y} - \mu \mathbf{1}) }{\sigma^2} 
+- \left( \frac{\mathbold{G}^2}{\sigma^2} + \mathbold{\Sigma}^{-1} \right) \mathbold{f}
+\stackrel{\text{set}}{=} 0
 \end{aligned}
 $$
 Therefore,
 $$
 \begin{aligned}
-\hat{f} &= \left( \frac{G^2}{\sigma^2} + \Sigma^{-1} \right)^{-1} (\sigma^2)^{-1} G (y - \mu \bm{1}) \\
-&= \left( G^2 + \sigma^2 \Sigma^{-1} \right)^{-1} G (y - \mu \bm{1})
+\hat{\mathbold{f}} &= \left(
+  \frac{\mathbold{G}^2}{\sigma^2} 
+  + \mathbold{\Sigma}^{-1} 
+\right)^{-1} (\sigma^2)^{-1} \mathbold{G} (\mathbold{y} - \mu \mathbf{1}) \\
+&= \left( \mathbold{G}^2 + \sigma^2 \mathbold{\Sigma}^{-1} \right)^{-1} 
+  \mathbold{G} (\mathbold{y} - \mathbold{\mu} \mathbf{1})
 \end{aligned}
 $$
 
-Furthermore, the Hessian of the log posterior of $f$ conditioned on the other parameters is
+Furthermore, the Hessian of the log posterior of $\mathbold{f}$ conditioned on the other parameters is
 $$
 \begin{aligned}
-H &= \frac{\partial}{\partial f} \frac{\partial}{\partial f^\top} \log \, P \left(f \mid y, \mu, \sigma, \Sigma \right) \\
-&= \frac{\partial}{\partial f}  \left[ \frac{1}{\sigma^2} \left( G y - G \mu \bm{1} - G^2 f \right) - \Sigma^{-1} f \right] \\
-&= - \frac{1}{\sigma^2} G^2 - \Sigma^{-1}
+\mathbold{H} &= \frac{\partial}{\partial \mathbold{f}} \frac{\partial}{\partial \mathbold{f}^\top}
+  \log \, P \left(\mathbold{f} \mid \mathbold{y}, \mu, \sigma, \mathbold{\Sigma} \right) \\
+&= \frac{\partial}{\partial \mathbold{f}}  \left[
+  \frac{1}{\sigma^2} \left(
+    \mathbold{G} \mathbold{y} - \mathbold{G} \mu \mathbf{1} - \mathbold{G}^2 \mathbold{f} 
+  \right)
+  - \mathbold{\Sigma}^{-1} \mathbold{f} \right] \\
+&= - \frac{1}{\sigma^2} \mathbold{G}^2 - \mathbold{\Sigma}^{-1}
 \end{aligned}
 $$
 Therefore,
 $$
-\hat{V} = (-H)^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}
+\hat{\mathbold{V}} = (-\mathbold{H})^{-1} 
+= \left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)^{-1}
 $$
 
 
@@ -361,7 +439,7 @@ However, reasonable values of length-scale parameter $\lambda^2$ and
 amplitude parameter $\nu^2$ of the kernel function can depend on the
 signal-to-noise ratio of the data. We hence describe a method for estimating
 these hyperparameters based on the empirical Bayes approach: we seek to maxmize
-the marginal likelihood of the data $P \left(y \mid x \right)$.
+the marginal likelihood of the data $P \left(\mathbold{y} \mid \mathbold{x} \right)$.
 We consider two possible approaches.
 
 ## Approach A
@@ -369,91 +447,112 @@ We consider two possible approaches.
 Accordingly, there are three parameters that need to be marginalized out of the 
 likelihood:
 $$
-P \left( y \mid x \right) = 
+P \left( \mathbold{y} \mid \mathbold{x} \right) = 
 \int \int \int
-P \left( y \mid x, \mu, \sigma^2, f \right) 
-P \left( \mu \right) P \left( \sigma^2 \right) P \left( f \right)
+P \left( \mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f \right) 
+P \left( \mu \right) P \left( \sigma^2 \right) P \left( \mathbold{f} \right)
 d \mu \, d \sigma^2 \, df
 $$
 By completing the square, $\mu$ can be marginalized out of the joint density to 
 give:
 $$
-P \left( y \mid x \right) = 
+P \left( \mathbold{y} \mid \mathbold{x} \right) = 
 \int \int
 (2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J}{2}}
 a^{-\frac{1}{2}}
 \exp \left[-\frac{1}{2} \left( c - \frac{b^2}{4a} \right)\right]
 (\tau^2)^{-\frac{1}{2}}
-P \left( \sigma^2 \right) P \left( f \right)
-d \sigma^2 \, df
+P \left( \sigma^2 \right)
+P \left( \mathbold{f} \right)
+d \sigma^2 \, d \mathbold{f}
 $$
 where
 $$
 \begin{aligned}
 a &= \frac{J}{\sigma^2} + \frac{1}{\tau^2} \\
-b &= \frac{2}{\sigma^2} (y - G f)^\top \bm{1} \\
-c &= \frac{1}{\sigma^2} (y - G f)^\top (y - G f)
+b &= \frac{2}{\sigma^2} (\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1} \\
+c &= \frac{1}{\sigma^2} (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mathbold{G} \mathbold{f})
 \end{aligned}
 $$
 By making the approximation that $J \tau^2 \gg \sigma^2$, we can also readily
 integrate out $\sigma^2$ to yield
 $$
-P \left( y \mid x \right) \simeq
+P \left( \mathbold{y} \mid \mathbold{x} \right) \simeq
 \int
 k_1 \beta_1^{-\alpha_1} \Gamma(\alpha_1)
-d f
+d \mathbold{f}
 $$
 where
 $$
 \begin{aligned}
-k_1 &= (2 \pi)^{-\frac{J}{2}} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1} P \left( f \right) \\
+k_1 &= (2 \pi)^{-\frac{J}{2}} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1}
+P \left( \mathbold{f} \right) \\
 \alpha_1 &= \alpha + \frac{J}{2} \\
-\beta_1 &= \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right)
+\beta_1 &= \beta + \frac{1}{2} \left(
+  (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mathbold{G} \mathbold{f}) 
+  - \frac{1}{J} ((\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1})^2
+\right)
 \end{aligned}
 $$
 Rearranging gives
 $$
-P \left( y \mid x \right) \simeq
+P \left( \mathbold{y} \mid \mathbold{x} \right) \simeq
 k_2
 \int
-e^{-\frac{1}{2} f^\top \Sigma^{-1} f}
-\left( \beta + \frac{1}{2} \left( (y - G f)^\top (y - G f) - \frac{1}{J} ((y - G f)^\top \bm{1})^2 \right) \right)^{- (\alpha + \frac{J}{2})}
-d f
+e^{-\frac{1}{2} f^\top \mathbold{\Sigma}^{-1} f}
+\left( \beta + \frac{1}{2} \left(
+  (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
+  (\mathbold{y} - \mathbold{G} \mathbold{f}) 
+  - \frac{1}{J} ((\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1})^2
+\right) \right)^{- (\alpha + \frac{J}{2})}
+d \mathbold{f}
 \tag{P1}
 $$
 where
 $$
-k_2 = (2 \pi)^{-J} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \Sigma |^{-\frac{1}{2}}
+k_2 = (2 \pi)^{-J} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \mathbold{\Sigma} |^{-\frac{1}{2}}
 $$
-However, this integration has no closed-form solution.
-Since $f \in \mathbb{R}^J$, numerical integration will require iterative
+However, this integral has no closed-form solution.
+Since $\mathbold{f} \in \mathbb{R}^J$, numerical integration will require iterative
 integration over $J$ variables, which is computationally intensive for large $J$.
 Since the marginal likelihood would need to be evaluated repeated during
 hyperparameter optimization, the high computational cost makes this numeric
 integration impractical.
 
-Define the above integrand as $h(f)$, we can try to approximate 
-$\bar{h}(f) = \log h(f)$ by using the second order Taylor expansion around the 
-maximum $\hat{f}$ of $h(f)$: 
+Define the above integrand as $h(\mathbold{f})$, we can try to approximate 
+$\bar{h}(\mathbold{f}) = \log h(\mathbold{f})$ by using the second order 
+Taylor expansion around the maximum $\hat{\mathbold{f}}$ of $h(\mathbold{f})$: 
 $$
 \begin{aligned}
-\bar{h}(f) &\simeq \bar{h}(\hat{f}) + (f - \hat{f}) \nabla\bar{h}(\hat{f}) +
-\frac{1}{2} (f - \hat{f})^\top \nabla \nabla \bar{h}(\hat{f}) (f - \hat{f}) \\
-&= \bar{h}(\hat{f}) +
-\frac{1}{2} (f - \hat{f})^\top \nabla \nabla \bar{h}(\hat{f}) (f - \hat{f})
+\bar{h}(\mathbold{f}) &\simeq \bar{h}(\hat{\mathbold{f}}) 
+  + (\mathbold{f} - \hat{\mathbold{f}}) \nabla\bar{h}(\hat{\mathbold{f}}) 
+  + \frac{1}{2} (\mathbold{f} - \hat{\mathbold{f}})^\top
+    \nabla \nabla \bar{h}(\hat{\mathbold{f}}) (\mathbold{f} - \hat{\mathbold{f}}) \\
+&= \bar{h}(\hat{\mathbold{f}}) 
+  + \frac{1}{2} (\mathbold{f} - \hat{\mathbold{f}})^\top
+  \nabla \nabla \bar{h}(\hat{\mathbold{f}}) (\mathbold{f} - \hat{\mathbold{f}})
 \end{aligned}
 $$
-However, the optimum $\hat{f}$ of $h(f)$ has no closed-form expression:
+However, the optimum $\hat{\mathbold{f}}$ of $h(\mathbold{f})$ has no closed-form expression:
 $$
-\frac{\partial \bar{h}(f)}{\partial f^\top} =
-- \Sigma^{-1} f
-- \frac{ (\alpha + \frac{J}{2} ) \left( G^2 f - G y + \frac{1}{J} (y - G f)^\top \bm{1} \, \mathrm{diag}(G) \right) }
-       { \beta + \frac{1}{2} (y - G f)^\top (y - G f) - \frac{1}{J} ( (y - G f)^\top \bm{1} )^2 } 
-\stackrel{set}{=} 0
+\frac{\partial \bar{h}(\mathbold{f})}{\partial \mathbold{f}^\top} =
+- \mathbold{\Sigma}^{-1} \mathbold{f}
+- \frac{ (\alpha + \frac{J}{2} ) \left(
+  \mathbold{G}^2 \mathbold{f} - \mathbold{G} \mathbold{y} 
+  + \frac{1}{J} (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
+    \mathbf{1} \, \mathrm{diag}(\mathbold{G})
+  \right) }
+  { \beta + \frac{1}{2}
+    (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
+      (\mathbold{y} - \mathbold{G} \mathbold{f}) 
+    - \frac{1}{J} ( (\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1} )^2 } 
+\stackrel{\text{set}}{=} 0
 \tag{P2}
 $$
-Without a closed-form expression of $\hat{f}$, Taylor expansion of the integrand
-cannot produce an approximate analytical solution to the integration of $f$ in
+Without a closed-form expression of $\hat{\mathbold{f}}$, Taylor expansion of the integrand
+cannot produce an approximate analytical solution to the integration of $\mathbold{f}$ in
 order to derive the marginal likelihood.
 
 ## Approach B
@@ -465,79 +564,101 @@ $\hat{\mu}$ and $\hat{\sigma^2}$ that maximize the joint log density $\psi(\cdot
 
 $$
 \begin{aligned}
-P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right) 
-&= \int P \left( y, \hat{\mu}, \hat{\sigma^2}, f \mid x \right) d f \\
-&= \int \exp \left[ \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right) \right] d f
+P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x} \right) 
+&= \int P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, f \mid \mathbold{x} \right)
+  d \mathbold{f} \\
+&= \int \exp \left[ \psi\left(\mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{f} \right) \right]
+  d \mathbold{f}
 \end{aligned}
 $$
-We can approximate $\psi(f) \triangleq \psi\left(y, \hat{\mu}, \hat{\sigma^2}, f \right)$
-by second-order Taylor expansion around the optimal $\hat{f}$:
+We can approximate $\psi(\mathbold{f}) \triangleq \psi\left(\mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{f} \right)$
+by second-order Taylor expansion around the optimal $\hat{\mathbold{f}}$:
 $$
 \begin{aligned}
-P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)
-\simeq Q \left( y \mid x \right) &\triangleq
-\int \exp \left[ \psi\left( \hat{f} \right) + \frac{1}{2} (f - \hat{f})^\top \nabla \nabla \psi(\hat{f}) (f - \hat{f}) \right] d f \\
-&= \exp \left[ \psi\left( \hat{f} \right) \right] \int \exp \left[ - \frac{1}{2} (f - \hat{f})^\top \hat{V}^{-1} (f - \hat{f}) \right] d f \\
-&= \exp \left[ \psi\left( \hat{f} \right) \right] (2 \pi)^{\frac{J}{2}} | \hat{V} |^{\frac{1}{2}}  \\
+P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x} \right)
+\simeq Q \left( \mathbold{y} \mid \mathbold{x} \right) &\triangleq
+\int \exp \left[ \psi\left( \hat{\mathbold{f}} \right) 
+  + \frac{1}{2} (\mathbold{f} - \hat{\mathbold{f}})^\top 
+  \nabla \nabla \psi(\hat{\mathbold{f}}) 
+  (\mathbold{f} - \hat{\mathbold{f}}) \right] d \mathbold{f} \\
+&= \exp \left[ \psi\left( \hat{\mathbold{f}} \right) \right]
+  \int \exp \left[ - \frac{1}{2} (\mathbold{f} - \hat{\mathbold{f}})^\top 
+  \hat{\mathbold{V}}^{-1} (\mathbold{f} - \hat{\mathbold{f}}) \right] d \mathbold{f} \\
+&= \exp \left[ \psi\left( \hat{\mathbold{f}} \right) \right] (2 \pi)^{\frac{J}{2}}
+  | \hat{\mathbold{V}} |^{\frac{1}{2}}  \\
 \end{aligned}
 $$
-where $\hat{V} = (- \nabla \nabla \psi(\hat{f}))^{-1} = \left( \frac{1}{\sigma^2} G^2 + \Sigma^{-1} \right)^{-1}$.
+where $\hat{\mathbold{V}} = (- \nabla \nabla \psi(\hat{\mathbold{f}}))^{-1} = \left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)^{-1}$.
 
 Therefore,
 $$
 \begin{aligned}
-\log \, Q \left( y \mid x \right)
-&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
-- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log | \Sigma |
-- \frac{J}{2} \log (2 \pi) + \frac{J}{2} \log (2 \pi) - \frac{1}{2} \log | \hat{V}^{-1} | \\
-&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
-- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \hat{V}^{-1} | \right) \\
-&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) 
-- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} -\frac{1}{2} \log \left( | \Sigma | \cdot | \Sigma^{-1} + \frac{1}{\sigma^2} G^2 | \right) \\
-&= \log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right)
-- \frac{1}{2} \hat{f}^\top \Sigma^{-1} \hat{f} - \frac{1}{2} \log \left| I + \Sigma \frac{1}{\sigma^2} G^2 \right| \\
+\log \, Q \left( \mathbold{y} \mid \mathbold{x} \right)
+&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) 
+- \frac{1}{2} \hat{\mathbold{f}}^\top
+  \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} - \frac{1}{2} \log | \mathbold{\Sigma} |
+- \frac{J}{2} \log (2 \pi) + \frac{J}{2} \log (2 \pi) 
+- \frac{1}{2} \log | \hat{\mathbold{V}}^{-1} | \\
+&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) 
+- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
+- \frac{1}{2} \log \left( | \mathbold{\Sigma} | \cdot | \hat{\mathbold{V}}^{-1} | \right) \\
+&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{f} \right) 
+- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
+- \frac{1}{2} \log \left( | \mathbold{\Sigma} | \cdot 
+  | \mathbold{\Sigma}^{-1} + \frac{1}{\sigma^2} \mathbold{G}^2 | \right) \\
+&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{f} \right)
+- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
+- \frac{1}{2} \log \left| \mathbold{I} + \mathbold{\Sigma} \frac{1}{\sigma^2} \mathbold{G}^2 \right| \\
 \end{aligned}
 $$
 where
 $$
-\log P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x, \hat{f} \right) = 
+\log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) = 
 - \left(\frac{J}{2} + \alpha + 1\right) \log(\hat{\sigma^2}) - \frac{\beta}{\hat{\sigma^2}}
-- \frac{1}{2 \hat{\sigma^2}} \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)^\top \left(y - \hat{\mu} \bm{1} - G \hat{f} \right)
-- \frac{1}{2} \log(\tau^2) -\frac{1}{2} \frac{\hat{\mu}^2}{\tau^2}
+- \frac{1}{2 \hat{\sigma^2}} \left(
+  \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{f}}
+\right)^\top \left(
+  \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{f}}
+\right)
+- \frac{1}{2} \log(\tau^2) -\frac{1}{2} \frac{\hat{\mathbold{\mu}}^2}{\tau^2}
 $$
 
-Define $\bar{q}(y \mid x, \phi) \triangleq \log \, Q \left( y \mid x \right)$ 
+Define $\bar{q}(\mathbold{y} \mid \mathbold{x}, \phi) \triangleq \log \, Q \left( \mathbold{y} \mid \mathbold{x} \right)$ 
 so that the dependence on hyperparameters $\phi$ consisting of 
 $\lambda^2$ and $\nu^2$ is now explicitly indicated.
 We can obtain the hyperparameter values that maximize
-$Q \left( y \mid x \right)$ with respect to each hyperparameter $\phi_k$:
+$Q \left( \mathbold{y} \mid \mathbold{x} \right)$ with respect to each hyperparameter $\phi_k$:
 $$
-\frac{ \partial \bar{q}(y \mid x, \phi) }{ \partial \phi_k }
-= - \frac{1}{2} \hat{f}^\top \Sigma^{-1} \frac{\partial \Sigma}{\partial \phi_k} \Sigma^{-1} \hat{f} 
-- \frac{1}{2} \mathrm{tr} \left[ \left(I + \Sigma \frac{1}{\sigma^2} G^2\right)^{-1} \frac{\partial \Sigma}{\partial \phi_k} \frac{1}{\sigma^2} G^2 \right]
+\frac{ \partial \bar{q}(\mathbold{y} \mid \mathbold{x}, \phi) }{ \partial \phi_k }
+= - \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1}
+  \frac{\partial \mathbold{\Sigma}}{\partial \phi_k} \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
+- \frac{1}{2} \mathrm{tr} \left[ \left(\mathbold{I} 
+  + \mathbold{\Sigma} \frac{1}{\sigma^2} \mathbold{G}^2\right)^{-1}
+    \frac{\partial \mathbold{\Sigma}}{\partial \phi_k} \frac{1}{\sigma^2} \mathbold{G}^2
+\right]
 $$
 Recall
 $$
-\Sigma_{ij} = \nu^2 \exp \left[ - \frac{1}{2 \lambda^2} || x_i - x_j ||^2 \right]
+\mathbold{\Sigma}_{ij} = \nu^2 \exp \left[ - \frac{1}{2 \lambda^2} || x_i - x_j ||^2 \right]
 $$
 
 Therefore,
 $$
-\frac{ \partial \Sigma_{ij} }{ \partial \nu^2 }
+\frac{ \partial \mathbold{\Sigma}_{ij} }{ \partial \nu^2 }
 = \exp \left[ - \frac{1}{2 \lambda^2} || x_i - x_j ||^2 \right]
-= \frac{1}{\nu^2} \Sigma_{ij}
+= \frac{1}{\nu^2} \mathbold{\Sigma}_{ij}
 $$
 and
 $$
-\frac{ \partial \Sigma_{ij} }{ \partial \lambda^2 }
-= \Sigma_{ij} \left[ \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2 \right]
+\frac{ \partial \mathbold{\Sigma}_{ij} }{ \partial \lambda^2 }
+= \mathbold{\Sigma}_{ij} \left[ \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2 \right]
 $$
 Finally, the partial derivative matrices required for the hyperparameter 
 gradients are
 $$
 \begin{aligned}
-\frac{ \partial \Sigma }{ \partial \nu^2} &= \frac{1}{\nu^2} \Sigma \\
-\frac{ \partial \Sigma }{ \partial \lambda^2} &= \Sigma \odot E
+\frac{ \partial \mathbold{\Sigma} }{ \partial \nu^2} &= \frac{1}{\nu^2} \mathbold{\Sigma} \\
+\frac{ \partial \mathbold{\Sigma} }{ \partial \lambda^2} &= \mathbold{\Sigma} \odot E
 \end{aligned}
 $$
 where $\odot$ indicates the element-wise (Hadamard) product and
@@ -546,13 +667,13 @@ $E_{ij} = \frac{1}{2 (\lambda^2)^2} || x_i - x_j ||^2$.
 While there are no closed-form expressions for optimal values of
 $\nu^2$ and $\lambda^2$,
 we can use their gradients to iteratively ascend 
-$Q \left( y \mid x \right) \simeq P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
+$Q \left( \mathbold{y} \mid \mathbold{x} \right) \simeq P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x} \right)$
 in order to compute the optimal hyperparameter values.
 
 In each iteration of hyperparameter optimization, the values $\hat{\mu}$ and 
 $\hat{\sigma^2}$ that maximize the joint log density is substituted into 
-$P \left( y, \hat{\mu}, \hat{\sigma^2} \mid x \right)$
-(whereas $f$ is margianlized out by Laplace approximation),
+$P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x} \right)$
+(whereas $\mathbold{f}$ is margianlized out by Laplace approximation),
 making this objective function effectively the profile likelihood, though
 it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
 
@@ -561,15 +682,17 @@ it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
 To avoid numerical difficulties, we follow recommendations by [@rasmussen05]
 whenever we compute matrices of the form
 $$
-(K^{-1} + D)^{-1}
+(\mathbold{K}^{-1} + \mathbold{D})^{-1}
 $$
-where $D$ is a diagonal matrix and $K$ is a symmetric positive semidefinite matrix. 
+where $\mathbold{D}$ is a diagonal matrix and $\mathbold{K}$ is a symmetric positive semidefinite matrix. 
 
 Namely, we compute
 $$
-(K^{-1} + D)^{-1} = K - K D^{\frac{1}{2}} B^{-1} D^{\frac{1}{2}} K
+(\mathbold{K}^{-1} + \mathbold{D})^{-1} 
+= \mathbold{K} - \mathbold{K} \mathbold{D}^{\frac{1}{2}}
+  \mathbold{B}^{-1} \mathbold{D}^{\frac{1}{2}} \mathbold{K}
 $$
-where $B = I + D^{\frac{1}{2}} K D^{\frac{1}{2}}$
+where $\mathbold{B} = \mathbold{I} + \mathbold{D}^{\frac{1}{2}} \mathbold{K} \mathbold{D}^{\frac{1}{2}}$
 is symmetric positive definite.
 
 \newpage
@@ -629,7 +752,7 @@ growth-truth value severely compromises the empirical coverage probability
 \includegraphics[width=0.4\textwidth]{fig/coverage_adapt_snr-10_fixed-sigma.pdf}
 \end{center}
 
-Since the primary quantity of interest is the latent difference $f$, we thus
+Since the primary quantity of interest is the latent difference $\mathbold{f}$, we thus
 **do not recommend** fixing the observation error parameter $\sigma^2$, even if 
 it can be accurately estimated by another method.
 
@@ -643,7 +766,7 @@ problematic assumption that the responses are marginally independent.
 ]
 
 We **recommend** examining the residual difference between the estimated response
-($\hat{y} = \hat{\mu} + \hat{f}_j g_j$) and the observed response ($y$), which
+($\hat{y_j} = \hat{\mu} + \hat{f_j} g_j$) and the observed response ($y_j$), which
 can be informative in revealing potential regions where the latent difference 
 estimates deviate from the underlying truth.
 
