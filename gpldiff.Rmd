@@ -787,4 +787,16 @@ Remedies to poor regional fit including: hyperparameter tuning, splitting the
 data series into segments (though model estimates at boundaries can be poor),
 and, if possible, increase the sampling density.
 
+# Matching
+
+The case and control cohorts should be matched using covariates that are known or
+likely confounding variables, which affect both the explanatory variable 
+(e.g. copy-number aberrations) and the outcome variable of interest.
+Failure to match the two cohorts adequately will likely result in false positives 
+due to uncontrolled covariates. 
+We have had success with coarsened exacting matching (as implemented in the 
+\texttt{MatchIt} R package), which provides matching weights that ensure exact 
+balance [@iacus12; @ho11].
+Another common method is propensity score matching.
+
 # References
