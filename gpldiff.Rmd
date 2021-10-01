@@ -240,7 +240,7 @@ $$
 
 Similarly, the log priors are
 $$
-\log P \left( \mu \right) = -\frac{1}{2} \log(2 \pi) - \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+\log P \left( \mu \right) = -\frac{1}{2} \log(2 \pi) - \frac{1}{2}\log(\tau^2) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
 $$
 
 $$
@@ -248,16 +248,19 @@ $$
 $$
 
 $$
-\log P \left( \mathbold{f} \right) = -\frac{1}{2} J \log(2 \pi) - \frac{1}{2} \log |\mathbold{\Sigma}| -\frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
+\log P \left( \mathbold{f} \right) = -\frac{J}{2} \log(2 \pi) - \frac{1}{2} \log |\mathbold{\Sigma}| -\frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
 $$
 
 Given fixed hyperparameters $\tau$, $\alpha$, and $\beta$, we add the log likelihood with the log priors to derive an full joint density $\log P \left( \mathbold{y}, \mu, \sigma^2,\mathbold{f} \right) = \psi \left( \cdot \right)$ where
 $$
+\begin{aligned}
 \psi \left( \cdot \right) =
-- \frac{J}{2} \log(\sigma^2) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
+&- \left(J + \frac{1}{2}\right) \log(2 \pi) + \alpha \log(\beta) - \log \Gamma(\alpha) \\
+&- \frac{J}{2} \log(\sigma^2) - \frac{1}{2 \sigma^2} \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
 - \frac{1}{2} \log \lvert \mathbold{\Sigma} \rvert -\frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
-- \log(\tau) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
+- \frac{1}{2}\log(\tau^2) - \frac{1}{2} \left( \frac{\mu}{\tau} \right)^2
 - (\alpha + 1) \log( \sigma^2 ) - \frac{\beta}{\sigma^2}
+\end{aligned}
 $$
 
 Define $\mathbf{1}$ as column vector of ones and $\mathbold{G} = \mathbold{I} \mathbold{g}$, then
@@ -273,14 +276,14 @@ $$
 $$
 Rearranging gives
 $$
-\psi \left( \cdot \right) =
+\psi \left( \cdot \right) \propto
 - (\frac{J}{2} + \alpha + 1) \log(\sigma^2) - \frac{\beta}{\sigma^2}
 - \frac{1}{2 \sigma^2}
   (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})^\top 
   (\mathbold{y} - \mu \mathbf{1} - \mathbold{G} \mathbold{f})
 - \frac{1}{2} \log \lvert \mathbold{\Sigma} \rvert 
 - \frac{1}{2} \mathbold{f}^\top \mathbold{\Sigma}^{-1} \mathbold{f}
-- \frac{1}{2} \log(\tau^2) - \frac{1}{2} \frac{\mu^2}{\tau^2}
+- \frac{1}{2} \frac{\mu^2}{\tau^2}
 $$
 
 The maximum a posteriori of each parameter is obtained by solving the partial derivatives of the joint density with respect to each parameter.
