@@ -552,8 +552,9 @@ $$
 Now, in the exponent term, we complete the square with regard to $\mu$. 
 $$
 \begin{aligned}
-\exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 + 
+& \exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 + 
 \frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \mu}{\sigma^2}  \right) 
+\\
 & = \exp\left( a \mu^2 + b \mu + c \right)
 \\
 & = \exp\left( a (\mu + d)^2 + e \right)
@@ -874,33 +875,53 @@ Therefore,
 $$
 \begin{aligned}
 \log \, Q \left( \mathbold{y} \mid \mathbold{x} \right)
-&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) 
-- \frac{1}{2} \hat{\mathbold{f}}^\top
-  \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} - \frac{1}{2} \log | \mathbold{\Sigma} |
-- \frac{J}{2} \log (2 \pi) + \frac{J}{2} \log (2 \pi) 
-- \frac{1}{2} \log | \hat{\mathbold{V}}^{-1} | \\
-&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) 
-- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
-- \frac{1}{2} \log \left( | \mathbold{\Sigma} | \cdot | \hat{\mathbold{V}}^{-1} | \right) \\
-&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{f} \right) 
-- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
-- \frac{1}{2} \log \left( | \mathbold{\Sigma} | \cdot 
-  | \mathbold{\Sigma}^{-1} + \frac{1}{\sigma^2} \mathbold{G}^2 | \right) \\
-&= \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{f} \right)
-- \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
-- \frac{1}{2} \log \left| \mathbold{I} + \mathbold{\Sigma} \frac{1}{\sigma^2} \mathbold{G}^2 \right| \\
+& = \psi(\hat {\mathbold{f}}) + \frac{J}{2} \log(2\pi) 
+  + \frac{1}{2} \log|\hat{\mathbold{V}}| 
+\\
+& = \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{f} 
+  \mid \mathbold{x} \right) + \frac{J}{2} \log(2\pi) 
+  + \frac{1}{2} \log|\hat{\mathbold{V}}|
+\\
+& = \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} 
+  \mid \mathbold{x}, \mathbold{f} \right) + \log P (\mathbold{f})
+  + \frac{J}{2} \log(2\pi) + \frac{1}{2} \log|\hat{\mathbold{V}}|
+\\
+& = \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} 
+  \mid \mathbold{x}, \mathbold{f} \right) 
+  + \left[ 
+  - \frac{J}{2} \log(2 \pi)
+  - \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}}
+  - \frac{1}{2} \log(|\mathbold{\Sigma}|) \right] + \frac{J}{2} \log(2\pi)
+  + \frac{1}{2} \log|\hat{\mathbold{V}}|
+\\
+& = \log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} 
+  \mid \mathbold{x}, \mathbold{f} \right) 
+  - \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \hat{\mathbold{f}}
+  - \frac{1}{2} \log(|\mathbold{\Sigma}|) 
+  + \frac{1}{2} \log|\hat{\mathbold{V}}| 
 \end{aligned}
 $$
-where
+where 
 $$
-\log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x}, \hat{\mathbold{f}} \right) = 
-- \left(\frac{J}{2} + \alpha + 1\right) \log(\hat{\sigma^2}) - \frac{\beta}{\hat{\sigma^2}}
-- \frac{1}{2 \hat{\sigma^2}} \left(
-  \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{f}}
-\right)^\top \left(
-  \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{f}}
-\right)
-- \frac{1}{2} \log(\tau^2) -\frac{1}{2} \frac{\hat{\mathbold{\mu}}^2}{\tau^2}
+\begin{aligned}
+\log P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} 
+\mid \mathbold{x}, \mathbold{f} \right) 
+& = \log P \left( \mathbold{y} \mid \hat{\mu}, \hat{\sigma^2},  
+ \mathbold{x}, \mathbold{f} \right) + \log P \left( \hat{\mu} \right) 
+ + \log P \left( \hat{\sigma^2} \right)
+ \\
+& = - \frac{J + 1}{2} \log(2 \pi) 
+  - \left( \frac{J}{2} + \alpha + 1 \right) \log\left( \hat{\sigma^2} \right)
+  - \frac{1}{2 \hat{\sigma^2}} 
+  \left( \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{f}}
+  \right)^\top 
+  \left( \mathbold{y} - \hat{\mu} \mathbf{1} - \mathbold{G} \hat{\mathbold{y}}
+  \right)
+\\
+& - \frac{1}{2} \log(\tau^2) - \frac{1}{2} \left( \frac{\hat{\mu}}{\tau} \right)^2
+  - \frac{\beta}{\hat{\sigma^2}} + \alpha \log(\beta) 
+  - \log\Gamma(\alpha) 
+\end{aligned}
 $$
 
 Define $\bar{q}(\mathbold{y} \mid \mathbold{x}, \phi) \triangleq \log \, Q \left( \mathbold{y} \mid \mathbold{x} \right)$ 
