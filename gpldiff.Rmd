@@ -633,7 +633,7 @@ We can obtain the hyperparameter values that maximize
 $Q \left( \mathbold{y} \mid \mathbold{x} \right)$ with respect to each hyperparameter $\phi_k$:
 $$
 \frac{ \partial \bar{q}(\mathbold{y} \mid \mathbold{x}, \phi) }{ \partial \phi_k }
-= - \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1}
+= \frac{1}{2} \hat{\mathbold{f}}^\top \mathbold{\Sigma}^{-1}
   \frac{\partial \mathbold{\Sigma}}{\partial \phi_k} \mathbold{\Sigma}^{-1} \hat{\mathbold{f}} 
 - \frac{1}{2} \mathrm{tr} \left[ \left(\mathbold{I} 
   + \mathbold{\Sigma} \frac{1}{\sigma^2} \mathbold{G}^2\right)^{-1}
