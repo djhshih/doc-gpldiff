@@ -451,72 +451,349 @@ Accordingly, there are three parameters that need to be marginalized out of the
 likelihood:
 $$
 P \left( \mathbold{y} \mid \mathbold{x} \right) = 
-\int \int \int
+\int_{\mathbb{R}^J} \int_{\mathbb{R}_{>0}} \int_\mathbb{R}
 P \left( \mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f \right) 
 P \left( \mu \right) P \left( \sigma^2 \right) P \left( \mathbold{f} \right)
 d \mu \, d \sigma^2 \, df
 $$
-By completing the square, $\mu$ can be marginalized out of the joint density to 
-give:
-$$
-P \left( \mathbold{y} \mid \mathbold{x} \right) = 
-\int \int
-(2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J}{2}}
-a^{-\frac{1}{2}}
-\exp \left[-\frac{1}{2} \left( c - \frac{b^2}{4a} \right)\right]
-(\tau^2)^{-\frac{1}{2}}
-P \left( \sigma^2 \right)
-P \left( \mathbold{f} \right)
-d \sigma^2 \, d \mathbold{f}
-$$
-where
+We would like to marginalize $\mu$ out first, i.e. calculate 
+$\int_{-\infty}^{\infty} P(\mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f) P(\mu) d \mu$.
+So, we start with
 $$
 \begin{aligned}
-a &= \frac{J}{\sigma^2} + \frac{1}{\tau^2} \\
-b &= \frac{2}{\sigma^2} (\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1} \\
-c &= \frac{1}{\sigma^2} (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
-  (\mathbold{y} - \mathbold{G} \mathbold{f})
+& P\left( \mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f \right)P(\mu) 
+\\
+& = \left[ 
+  (2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J}{2}} 
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf} - \mu \mathbf{1}) ^\top 
+  (\mathbold{y} - \mathbold{Gf} - \mu \mathbf{1}}{2 \sigma^2} \right) 
+  \right] 
+  \left[ 
+  (2 \pi)^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} 
+  \exp\left( -\frac{\mu^2}{2 \tau^2} \right) 
+  \right] 
+\\
+& = (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}} 
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2
+  - 2 \mu (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} + J \mu^2}
+  {2 \sigma^2} \right) \exp\left( -\frac{\mu^2}{2 \tau^2} \right) 
+\\
+& = (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2 \sigma^2} \right)
+  \exp\left( \frac{2(\mathbold{y}- \mathbold{Gf})^\top \mathbf{1} \mu}
+  {2 \sigma^2} \right)
+  \exp\left( -\frac{J\mu^2}{2 \sigma^2} \right) 
+  \exp\left( -\frac{\mu^2}{2 \tau^2} \right) 
+\\
+& = (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2 \sigma^2} \right)
+  \exp\left( \frac{2(\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \mu}{2 \sigma^2} \right)
+  \exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 \right) 
+\\
+& = (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2 \sigma^2} \right)
+  \exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 
+  + \frac{(\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \mu}{\sigma^2}  \right)
 \end{aligned}
 $$
-By making the approximation that $J \tau^2 \gg \sigma^2$, we can also readily
-integrate out $\sigma^2$ to yield
+
+Now, we want to complete the square with regard to $\mu$ in the exponent term:
 $$
-P \left( \mathbold{y} \mid \mathbold{x} \right) \simeq
-\int
-k_1 \beta_1^{-\alpha_1} \Gamma(\alpha_1)
-d \mathbold{f}
+\exp \left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 + 
+\frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \mu}{\sigma^2} \right)
 $$
-where
+
+Recall 'completing the square'. Given a quadratic equation of the form 
+$$
+a x^2 + bx + c = 0
+$$
+
+We can turn it into 
+$$
+a (x + d)^2 + e = 0
+$$
+
+where $d = \frac{b}{2a}$ and $e = c - \frac{b^2}{4a}$. 
+
+So, we define the following temporary terms:
+$$
+a = -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2}
+$$
+
+$$
+b = \frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}{\sigma^2}
+$$
+
+$$
+c = 0
+$$
+
+$$
+d 
+= \frac{b}{2a} 
+= \frac{\frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}{\sigma^2}}
+  {-\frac{J \tau^2 + \sigma^2}{\sigma^2 \tau^2}}
+= - \frac{\tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {J \tau^2 + \sigma^2 } 
+$$
+
+$$
+e 
+= c - \frac{b^2}{4a} 
+= \frac{\left( \frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {\sigma^2} \right)^2}{\frac{2 \left( J \tau^2 + \sigma^2 \right)}
+  {\sigma^2 \tau^2}}
+= \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \right)^2}
+  {2 (J \tau^2 + \sigma^2) \sigma^2}
+$$
+
+Now, in the exponent term, we complete the square with regard to $\mu$. 
 $$
 \begin{aligned}
-k_1 &= (2 \pi)^{-\frac{J}{2}} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma(\alpha)^{-1}
-P \left( \mathbold{f} \right) \\
-\alpha_1 &= \alpha + \frac{J}{2} \\
-\beta_1 &= \beta + \frac{1}{2} \left(
-  (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
-  (\mathbold{y} - \mathbold{G} \mathbold{f}) 
-  - \frac{1}{J} ((\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1})^2
+\exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 + 
+\frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \mu}{\sigma^2}  \right) 
+& = \exp\left( a \mu^2 + b \mu + c \right)
+\\
+& = \exp\left( a (\mu + d)^2 + e \right)
+\\
+& = \exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} 
+  \left( \mu - \frac{\tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {J \tau^2 + \sigma^2 } \right)^2 + \frac{\tau^2 \left( 
+  (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \right)^2}
+  {2 (J \tau^2 + \sigma^2) \sigma^2} \right) 
+\\
+& = \exp\left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} 
+  \left( \mu - \frac{ \tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {J \tau^2 + \sigma^2 } \right)^2 \right) \exp\left( \frac{\tau^2 
+  \left( (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \right)^2}
+  {2 (J \tau^2 + \sigma^2) \sigma^2} \right) 
+\\
+& = \exp\left( \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 (J \tau^2 + \sigma^2) \sigma^2} \right) 
+  \exp\left( - \frac{\left( \mu 
+  - \frac{ \tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {J \tau^2 + \sigma^2} \right)^2}
+  {\frac{2 \sigma^2 \tau^2}{J \tau^2 + \sigma^2}} \right)
+\end{aligned}
+$$
+
+Returning to the integral and substituting in the above formula, we have 
+$$
+\begin{aligned}
+& \int_{-\infty}^{\infty}
+P(\mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f)P(\mu) 
+d \mu 
+\\
+& = \int_{-\infty}^{\infty} 
+  (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} \right)
+  \exp \left( -\frac{J \tau^2 + \sigma^2}{2 \sigma^2 \tau^2} \mu^2 
+  + \frac{(\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \mu}{\sigma^2} \right)
+  d \mu
+\\
+& = \int_{-\infty}^{\infty} 
+  (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} \right) 
+  \exp\left( \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 (J \tau^2 + \sigma^2) \sigma^2} \right) 
+  \exp\left( - \frac{\left( \mu - \frac{\tau^2 
+  (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}{J \tau^2 + \sigma^2} \right)^2}
+  {\frac{2 \sigma^2 \tau^2}{J \tau^2 + \sigma^2}} \right)
+  d \mu 
+\\
+& = (2 \pi)^{-\frac{J + 1}{2}} (\sigma^2)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}}
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} \right) 
+  \exp\left( \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 (J \tau^2 + \sigma^2) \sigma^2} \right)
+  \int_{-\infty}^{\infty} 
+  \exp\left( 
+  - \frac{\left( \mu - \frac{ \tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+  {J \tau^2 + \sigma^2} \right)^2}{\frac{2 \sigma^2 \tau^2}{J \tau^2 + \sigma^2}} 
+  \right)
+  d \mu 
+\end{aligned}
+$$
+
+Now, consider a normal distribution with mean 
+$m = \frac{\tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}{J \tau^2 + \sigma^2}$ 
+and variance $v^2 = \frac{\sigma^2 \tau^2}{J \tau^2 + \sigma^2}$, 
+we have 
+$$
+\int_{-\infty}^{\infty} 
+\frac{1}{\sqrt{2 \pi v^2}}
+\exp\left( - \frac{\left( \mu - m \right)^2}{v^2} \right) 
+d \mu 
+= 1
+$$
+
+Thus, 
+$$
+\int_{-\infty}^{\infty} 
+\exp\left( - \frac{\left( \mu - m \right)^2}{v^2} \right) 
+d \mu 
+= \sqrt{2 \pi v^2}
+$$
+
+Substituting in $m$ and $v^2$ gives 
+$$
+\begin{aligned}
+& \int_{-\infty}^{\infty}
+\exp\left( 
+- \frac{\left( \mu - \frac{ \tau^2 (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1}}
+{J \tau^2 + \sigma^2} \right)^2}{\frac{2 \sigma^2 \tau^2}{J \tau^2 + \sigma^2}} 
 \right)
+d \mu 
+\\
+& = \sqrt{2 \pi \frac{\sigma^2 \tau^2}{J \tau^2 + \sigma^2}} 
 \end{aligned}
 $$
-Rearranging gives
+
+Substituting in the above formula to 
+$P \left( \mathbold{y} \mid \mathbold{x} \right)$, we have
 $$
-P \left( \mathbold{y} \mid \mathbold{x} \right) \simeq
-k_2
-\int
-e^{-\frac{1}{2} f^\top \mathbold{\Sigma}^{-1} f}
-\left( \beta + \frac{1}{2} \left(
-  (\mathbold{y} - \mathbold{G} \mathbold{f})^\top
-  (\mathbold{y} - \mathbold{G} \mathbold{f}) 
-  - \frac{1}{J} ((\mathbold{y} - \mathbold{G} \mathbold{f})^\top \mathbf{1})^2
-\right) \right)^{- (\alpha + \frac{J}{2})}
+\begin{aligned}
+P \left( \mathbold{y} \mid \mathbold{x} \right) 
+& = \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}} \int_\mathbb{R}
+  P \left( \mathbold{y} \mid \mathbold{x}, \mu, \sigma^2, f \right) 
+  P \left( \mu \right) d \mu \,
+  P \left( \sigma^2 \right) P \left( \mathbold{y} \right)
+  d \sigma^2 \, d \mathbold{y}
+\\
+& = \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}}
+  (2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J - 1}{2}}
+  \sqrt{\frac{1}{J \tau^2 + \sigma^2}} 
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} + 
+  \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 (J \tau^2 + \sigma^2) \sigma^2}\right) 
+  P \left( \sigma^2 \right) P \left( \mathbold{f} \right) 
+  d \sigma^2 \, d \mathbold{f} 
+\end{aligned}
+$$
+Now, we marginalize $\sigma^2$ out. Substituting 
+$P \left( \sigma^2 \right)$ into $P \left( \mathbold{y} \mid \mathbold{x} \right)$
+gives
+$$
+\begin{aligned}
+P \left( \mathbold{y} \mid \mathbold{x} \right) 
+& = \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}}
+  (2 \pi)^{-\frac{J}{2}} (\sigma^2)^{-\frac{J - 1}{2}}
+  \sqrt{\frac{1}{J \tau^2 + \sigma^2}} 
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} + 
+  \frac{\tau^2 \left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 (J \tau^2 + \sigma^2) \sigma^2}\right) 
+\\
+& \beta^{\alpha} \Gamma(\alpha)^{-1} (\sigma^2)^{- \alpha - 1} 
+  \exp(-\frac{\beta}{\sigma^2}) P \left( \mathbold{f} \right) 
+  d \sigma^2 \, d \mathbold{f}
+\end{aligned}
+$$
+
+Assume $J \tau^2 >> \sigma^2$, then $J \tau^2 + \sigma^2 \approx J \tau^2$.
+With this approximation, $P \left( \mathbold{y} \mid \mathbold{x} \right)$
+is now given by 
+$$
+\begin{aligned}
+& P \left( \mathbold{y} \mid \mathbold{x} \right) 
+\\
+& \approx \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}}
+  (2 \pi)^{-\frac{J}{2}} (J \tau^2)^{-\frac{1}{2}} \beta^{\alpha} \Gamma(\alpha)^{-1} 
+  (\sigma^2)^{-\frac{J - 1}{2} - \alpha - 1} 
+  \exp\left( -\frac{(\mathbold{y} - \mathbold{Gf})^2}{2\sigma^2} + 
+  \frac{\left( (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \right)^2}
+  {2 J \sigma^2} -\frac{\beta}{\sigma^2}\right) P \left( \mathbold{f} \right)
+  d \sigma^2 \, d \mathbold{f} 
+\\
+& = (2 \pi)^{-\frac{J}{2}} 
+  (J \tau^2)^{-\frac{1}{2}} \beta^{\alpha} \Gamma(\alpha)^{-1}
+  \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}}
+  (\sigma^2)^{-\frac{J - 1}{2} - \alpha - 1} 
+  \exp\left( -\frac{1}{\sigma^2} \left( \frac{(\mathbold{y} - \mathbold{Gf})^2}
+  {2} - \frac{\left( (\mathbold{y} - \mathbold{Gf})^\top 
+  \mathbf{1} \right)^2}{2 J} + \beta \right) \right) d \sigma^2 \, 
+  P \left( \mathbold{f} \right) d \mathbold{f}
+\end{aligned}
+$$
+
+Define  
+$$
+\beta_1 = \frac{(\mathbold{y} - \mathbold{Gf})^2}{2} 
+- \frac{\left( (\mathbold{y} - \mathbold{Gf})^\top 
+\mathbf{1} \right)^2}{2 J} + \beta
+$$
+
+We can rewrite $P \left( \mathbold{y} \mid \mathbold{x} \right)$ as
+$$
+P \left( \mathbold{y} \mid \mathbold{x} \right) 
+\approx 
+  -(2 \pi)^{-\frac{J}{2}} 
+  (J \tau^2)^{-\frac{1}{2}} \beta^{\alpha} \Gamma(\alpha)^{-1}
+  \int_{{\mathbb{R}^J}} \int_{\mathbb{R}_{>0}}
+  (\sigma^2)^{-\frac{J - 1}{2} - \alpha - 1} 
+  \exp\left( -\frac{\beta_1}{\sigma^2} \right) d \sigma^2 \, 
+  P \left( \mathbold{f} \right) d \mathbold{f}
+$$
+
+We see that the integral 
+$\int_0^\infty (\sigma^2)^{-\frac{J - 1}{2} - \alpha - 1} \exp \left( -\frac{\beta_1}{\sigma^2} \right) d \sigma^2$
+is an integral of an unnormalized inverse gamma distribution with shape 
+parameter $\frac{J - 1}{2} + \alpha$ and scale parameter $\beta_1$. 
+
+Thus, we can substitute in the inverse of the normalization constant for 
+this distribution and obtain
+$$
+\int_0^\infty 
+\left( \sigma^2 \right)^{-(\frac{J - 1}{2} + \alpha) - 1} 
+\exp \left( -\frac{\beta_1}{\sigma^2}\right) 
+d \sigma^2 
+= \frac{\Gamma \left( \frac{J - 1}{2} + \alpha \right)} 
+  {\beta_1^{\frac{J - 1}{2} + \alpha}}
+$$
+
+With this substitution, 
+$P \left( \mathbold{y} \mid \mathbold{x} \right)$ can be written as
+$$
+P \left( \mathbold{y} \mid \mathbold{x} \right)
+\approx
+(2 \pi)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}} \beta^{\alpha} \Gamma(\alpha)^{-1}
+\int_{\mathbb{R}^J} 
+\frac{\Gamma \left( \frac{J - 1}{2} + \alpha \right)} 
+{\beta_1^{\frac{J - 1}{2} + \alpha}} P \left( \mathbold{f} \right)
 d \mathbold{f}
-\tag{P1}
 $$
-where
+
+Now, we marginalize $\mathbold{f}$ out. Substituting in 
+$P \left( \mathbold{f} \right)$, we have 
 $$
-k_2 = (2 \pi)^{-J} a^{-\frac{1}{2}} (\tau^2)^{-\frac{1}{2}} \beta^\alpha \Gamma\left(\alpha\right)^{-1} \Gamma\left( \alpha + \frac{J}{2} \right) | \mathbold{\Sigma} |^{-\frac{1}{2}}
+\begin{aligned}
+P \left( \mathbold{y} \mid \mathbold{x} \right)
+& \approx 
+  (2 \pi)^{-\frac{J}{2}} (\tau^2)^{-\frac{1}{2}} \beta^{\alpha} \Gamma(\alpha)^{-1}
+  \int_{\mathbb{R}^J}
+  \frac{\Gamma \left( \frac{J - 1}{2} + \alpha \right)} 
+  {\beta_1^{\frac{J - 1}{2} + \alpha}} 
+  (2 \pi)^{-\frac{J}{2}} |\mathbold{\Sigma}|^{-\frac{J}{2}} 
+  \exp\left( -\frac{1}{2} 
+  {\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \mathbold{f} \right)
+  d \mathbold{f}
+\\
+& = k_2 \int_{\mathbb{R}^J} \left( \frac{(\mathbold{y} - \mathbold{Gf})^\top 
+  (\mathbold{y} - \mathbold{Gf})}{2} 
+  - \frac{\left( (\mathbold{y} - \mathbold{Gf})^\top \mathbf{1} \right)^2}{2 J} 
+  + \beta \right)^{-\frac{J - 1}{2} - \alpha} 
+  \exp\left( -\frac{1}{2}
+  {\mathbold{f}}^\top \mathbold{\Sigma}^{-1} \mathbold{f} \right)
+  d \mathbold{f}
+\end{aligned}
 $$
+where 
+$$
+k_2 = (2 \pi)^{-J} (\tau^2)^{-\frac{1}{2}} 
+|\mathbold{\Sigma}|^{-\frac{J}{2}}\beta^{\alpha} \Gamma(\alpha)^{-1} 
+\Gamma \left( \frac{J - 1}{2} + \alpha \right)
+$$
+
 However, this integral has no closed-form solution.
 Since $\mathbold{f} \in \mathbb{R}^J$, numerical integration will require iterative
 integration over $J$ variables, which is computationally intensive for large $J$.
