@@ -433,13 +433,14 @@ $$
 = \left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)^{-1}
 $$
 
-# Validy of $\mathbold{V}$ as a covariance matrix
+# Validity of $\hat{\mathbold{V}}$ as a covariance matrix
 
-A matirx is a covariance matrix if and only if it is symmetric and positive 
-semidefinite. We are going to show that $\mathbold{V}$ is symmetric first.
+A matirx is a valid covariance matrix if and only if it is symmetric and positive 
+semidefinite. First, we show that $\hat{\mathbold{V}}$ is symmetric. 
 
+Recall that, 
 $$
-\hat{\mathbold{V}} = (-\mathbold{H})^{-1} 
+\hat{\mathbold{V}}
 = \left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)^{-1}
 $$
 
@@ -448,22 +449,21 @@ So, $\mathbold{\Sigma}$ is symmetric.
 The inverse of a symmetric matrix is a symmetric matrix. 
 Thus, $\mathbold{\Sigma}^{-1}$ is symmetric.
 
-$\mathbold{G} = \mathbold{Ig}$ is a diagonal matrix where 
-$\mathbold{G}_{ii} = \frac{g_i^2}{\sigma^2}$. So, $\mathbold{G}$ and 
-$\mathbold{G}^2$is symmetric.
+$\mathbold{G} = \mathbold{Ig}$ is a diagonal matrix. So, $\mathbold{G}$ and 
+$\mathbold{G}^2$ are symmetric.
 
 The sum of two symmetric matrices is a symmetric matrix.
 Thus, 
 $\left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)$
-is symmetric, and its inverse, $\mathbold{V}$, is also symmetric. 
+is symmetric, and its inverse, $\hat{\mathbold{V}}$, is also symmetric. 
 
-Now, We are going to show that $\mathbold{V}$ is positive definite. 
+Next, we are going to show that $\hat{\mathbold{V}}$ is positive definite. 
 
-$\mathbold{\Sigma}$ is the Gaussian process covariance matrix.
-So, $\mathbold{\Sigma}$ is positive semidefinite. If the inverse 
-of $\mathbold{\Sigma}$ exits, then $\mathbold{\Sigma}$ is positive definite and 
+Because $\mathbold{\Sigma}$ is a covariance matrix, it is positive semidefinite. 
+If the inverse of $\mathbold{\Sigma}$ exits, 
+then $\mathbold{\Sigma}$ is positive definite and 
 $\mathbold{\Sigma}^{-1}$ is also positive definite. 
-Thus, for any $h \in \mathbb{R}^J$, we have $h^\top\mathbold{\Sigma}^{-1}h > 0$
+Thus, for any $h \in \mathbb{R}^J$, we have $h^\top\mathbold{\Sigma}^{-1}h > 0$.
 
 All eigenvalues of $\frac{1}{\sigma^2} \mathbold{G}^2$ are larger than 0 
 since all diagonal entries of $\frac{1}{\sigma^2} \mathbold{G}^2$ are positive. 
@@ -471,16 +471,16 @@ So, $\frac{1}{\sigma^2} \mathbold{G}^2$ is positive definite.
 Thus, for any $h \in \mathbb{R}^J$, we have 
 $h^\top\frac{1}{\sigma^2} \mathbold{G}^2h > 0$.
 
-Therefore, for any $h \in \mathbb{R}$, we have 
+Combining the two inequalities, for any $h \in \mathbb{R}^J$, we have 
 $$
 h^\top\frac{1}{\sigma^2} \mathbold{G}^2h + h^\top\mathbold{\Sigma}^{-1}h 
 = h^\top (\frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1}) h> 0
 $$
 
 Thus, $\frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1}$ 
-is positive definite, and its inverse, $\mathbold{V}$ is also positive definite.
+is positive definite, and its inverse, $\hat{\mathbold{V}}$ is also positive definite.
 
-Therefore, $\mathbold{V}$ is a covariance matrix. 
+Therefore, $\hat{\mathbold{V}}$ is a valid covariance matrix. 
 
 
 
