@@ -158,7 +158,7 @@ similar.
 We thus model latent differences $f$ as draws from a Gaussian process with mean 
 function $\mathit{m}(x) = 0$ and covariance function
 $$
-\mathit{k}(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert \right),
+\mathit{k}(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert^2 \right),
 $$
 and sample functions $\mathit{f}$ from a Gaussian process:
 $$
@@ -436,9 +436,7 @@ $$
 # Validity of $\hat{\mathbold{V}}$ as a covariance matrix
 
 A matirx is a valid covariance matrix if and only if it is symmetric and positive 
-semidefinite. First, we show that $\hat{\mathbold{V}}$ is symmetric. 
-
-Recall that, 
+semidefinite. First, we show that $\hat{\mathbold{V}}$ is symmetric. Recall that
 $$
 \hat{\mathbold{V}}
 = \left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)^{-1}
@@ -457,7 +455,7 @@ Thus,
 $\left( \frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1} \right)$
 is symmetric, and its inverse, $\hat{\mathbold{V}}$, is also symmetric. 
 
-Next, we are going to show that $\hat{\mathbold{V}}$ is positive definite. 
+Next, we show that $\hat{\mathbold{V}}$ is positive definite. 
 
 Because $\mathbold{\Sigma}$ is a covariance matrix, it is positive semidefinite. 
 If the inverse of $\mathbold{\Sigma}$ exits, 
@@ -480,7 +478,8 @@ $$
 Thus, $\frac{1}{\sigma^2} \mathbold{G}^2 + \mathbold{\Sigma}^{-1}$ 
 is positive definite, and its inverse, $\hat{\mathbold{V}}$ is also positive definite.
 
-Therefore, $\hat{\mathbold{V}}$ is a valid covariance matrix. 
+Therefore, $\hat{\mathbold{V}}$ is symmetric and positive definite, 
+so $\hat{\mathbold{V}}$ is a valid covariance matrix. 
 
 
 
