@@ -481,6 +481,62 @@ is positive definite, and its inverse, $\hat{\mathbold{V}}$ is also positive def
 Therefore, $\hat{\mathbold{V}}$ is symmetric and positive definite, 
 so $\hat{\mathbold{V}}$ is a valid covariance matrix. 
 
+# Membership value
+
+We have known that $g_j \in \{0, 1\}$ does not work, because the model fitting 
+will simply ignore $y_j$ from the control group. We believe that $g_j$ takes 
+value from $\{-a, a\}$, where $a$ is a positive constant. 
+
+Recall that $y_j \sim \text{Normal} \left( \mu + f_j g_j, \sigma^2 \right)$, 
+where $\mu = \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right)$ 
+is the global mean offset. 
+We define $z^+$ is the distribution curve of the case group and 
+$z^-$ is the distribution curve of the control group. 
+Based on the above definitions, the difference $f_j = z_j^+ - z_j^-$. 
+$E\left( y_j \mid g_j > 0 \right) = z_j^+$ 
+and $E\left( y_j \mid g_j > 0 \right) = z_j^-$. 
+
+Substituting $\mu$, $f_j$ and $g_j$ in $E\left( y_j \mid g_j > 0 \right)$ gives
+$$
+\begin{aligned}
+E\left( y_j \mid g_j > 0 \right) 
+& = z_j^+
+\\
+& = \mu + a f_j
+\\
+& = \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
++ a \left( z_j^+ - z_j^- \right), \, j = 1, ..., J
+\end{aligned}
+$$
+Adding the $z_1^+, ..., z_J^+$ up gives
+$$
+\begin{aligned}
+z_1^+ + z_2^+ + ... + z_J^+ 
+& = J \times \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
++ \sum_j a \left( z_j^+ - z_j^- \right)
+\end{aligned}
+$$
+
+Rewriting the formula, we have
+$$
+\sum_j z_j^+ = \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
++ a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+$$
+
+Rearranging the formula gives
+$$
+\sum_j z_j^+ - \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
+= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+$$
+
+After calculating the left side of the formula we have
+$$
+\frac{1}{2} \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right) 
+= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+$$
+
+We can see $a = \frac{1}{2}$.
+
 
 
 # Hyperparameter estimation
