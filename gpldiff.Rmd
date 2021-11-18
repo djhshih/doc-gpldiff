@@ -481,62 +481,68 @@ is positive definite, and its inverse, $\hat{\mathbold{V}}$ is also positive def
 Therefore, $\hat{\mathbold{V}}$ is symmetric and positive definite, 
 so $\hat{\mathbold{V}}$ is a valid covariance matrix. 
 
+
 # Membership value
 
-We have known that $g_j \in \{0, 1\}$ does not work, because the model fitting 
-will simply ignore $y_j$ from the control group. We believe that $g_j$ takes 
-value from $\{-a, a\}$, where $a$ is a positive constant. 
+Here, we explain why we chose the membership values $g_j$ to be in
+$\{-\frac{1}{2}, \frac{1}{2}\}$ $g_j \in $. One choice would be for $g_j$ to be
+in $\{0, 1\}$; however, under this parameterization,
+our model will simply ignore $y_j$ from the control group.
+Therefore, in order for the model to fit the data well,
+it is necessary that $g_j \in \{-a, a\}$, where $a$ is a positive constant.
+Next, we determine what $a$ should be.
 
-Recall that $y_j \sim \text{Normal} \left( \mu + f_j g_j, \sigma^2 \right)$, 
-where $\mu = \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right)$ 
-is the global mean offset. 
-We define $z^+$ is the distribution curve of the case group and 
-$z^-$ is the distribution curve of the control group. 
-Based on the above definitions, the difference $f_j = z_j^+ - z_j^-$. 
-$E\left( y_j \mid g_j > 0 \right) = z_j^+$ 
-and $E\left( y_j \mid g_j > 0 \right) = z_j^-$. 
+We define $\mathbold{z}^+$ as the latent response curve of the case group, and
+$\mathbold{z}^-$ as the latent response curve of the control group such that
+$$
+E\left[ y_j \mid g_j > 0 \right] = z_j^+ \\
+E\left[ y_j \mid g_j < 0 \right] = z_j^-
+$$
+Given the above definitions, we have
+$$
+f_j = z_j^+ - z_j^-
+$$
+Recall that, under our model,
+$$
+y_j \sim \text{Normal} \left( \mu + f_j g_j, \sigma^2 \right)
+$$ 
+where the global mean offset $\mu$ can now be defined by
+$$
+\mu = \frac{1}{J} \sum_j \frac{z_j^+ + z_j^-}{2}
+$$
 
-Substituting $\mu$, $f_j$ and $g_j$ in $E\left( y_j \mid g_j > 0 \right)$ gives
+Therefore, for $j \in \{1 ... J\}$,
 $$
 \begin{aligned}
-E\left( y_j \mid g_j > 0 \right) 
-& = z_j^+
-\\
-& = \mu + a f_j
-\\
-& = \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
-+ a \left( z_j^+ - z_j^- \right), \, j = 1, ..., J
+z_j^+
+&= E\left[ y_j \mid g_j > 0 \right] \\
+&= \mu + a f_j \\
+&= \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
++ a \left( z_j^+ - z_j^- \right)
 \end{aligned}
 $$
-Adding the $z_1^+, ..., z_J^+$ up gives
+Summing over $z_1^+, ..., z_J^+$ gives
 $$
 \begin{aligned}
 z_1^+ + z_2^+ + ... + z_J^+ 
 & = J \times \frac{1}{J} \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
-+ \sum_j a \left( z_j^+ - z_j^- \right)
-\end{aligned}
-$$
-
-Rewriting the formula, we have
-$$
-\sum_j z_j^+ = \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
++ \sum_j a \left( z_j^+ - z_j^- \right) \\
+\sum_j z_j^+ 
+& = \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
 + a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+\end{aligned}
 $$
 
 Rearranging the formula gives
 $$
+\begin{aligned}
 \sum_j z_j^+ - \left( \sum_j \frac{z_j^+ + z_j^-}{2} \right) 
-= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
-$$
-
-After calculating the left side of the formula we have
-$$
+&= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right) \\
 \frac{1}{2} \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right) 
-= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+&= a \left( \left( \sum_j z_j^+ \right) - \left( \sum_j z_j^- \right) \right)
+\end{aligned}
 $$
-
-We can see $a = \frac{1}{2}$.
-
+From this, we see that $a = \frac{1}{2}$.
 
 
 # Hyperparameter estimation
