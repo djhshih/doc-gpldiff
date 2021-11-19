@@ -11,69 +11,7 @@ output:
 
 \newcommand\latexcode[1]{#1}
 
-
-# Motivation
-
-We wish to compare copy-number amplification (or deletion) group summary profile
-of a case cohort (e.g. metastatic or recurrent cancers) compared to that of a 
-control cohort (e.g. primary cancer). Given log copy-number profiles $r_{ij}$ 
-for samples $1 < i < N$ across loci $1 < j < J$, we can first compute the group 
-summary amplification and deletion profiles by summing across samples:
-
-$$
-\begin{aligned}
-y^{\text{amp}}_{j} &= \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} > \rho) \\
-y^{\text{del}}_{j} &= - \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} < -\rho)
-\end{aligned}
-$$
-where $\rho$ is the threshold. We originally considered summarizing $r_{ij}$ without
-exponentiation, essentially emulating GISTIC1. However, we found that exponentiating
-$r_{ij}$ yields much better signal-to-noise. Working with $\exp(r_{ij})$ ultimately
-means that the summary statistic is linear with respect to the copy-number changes.
-(GISTIC2 scores show a similar behaviour).
-
-Then, we aim to compare the group summary profiles^[
-Although individual copy-number profiles are discrete, the group profile
-marginalized across samples tends toward a continuous distribution as the
-sample size increases.] 
-of the case cohort to the control cohort in order to identify regions that are 
-more frequently amplified (or deleted) in cases compared to control.
-However, two complications arise during this comparison:
-
-1. Summary values at nearby genomic positions are positively correlated and 
-cannot be treated as independent.
-2. The genomic loci positions can be different between case and control, due
-to various factors including platform differences and cohort-specific
-summary profile normalization.
-
-In particular, we may wish to substitute the basic group summary scores computed by 
-the above equations with the GISTIC2 group summary scores [@mermel11]. 
-GISTIC2 scores can capture focal copy-number events that occur above 
-background by deconvoluting individual copy-number profiles into focal and broad 
-events (e.g. chromosomal arm gains and losses).
-However, as a result of this procedure,
-the scores are computed at different genomic positions for each cohort,
-even if the two cohorts were assessed on the same technological platform.
-
-To address both complications, we use a Gaussian process model to estimate the 
-latent (unobserved) differences in summary profiles between the case and control 
-cohorts in order to identify significant focal regions of differences.
-For example, the summary amplification profiles of two lung adenocarcinoma
-cohorts are broadly similar, and we wish to detect focal differences, which
-are difficult to observe:
-
-\smallskip
-\includegraphics[width=\textwidth]{fig/pkb-tcga-luad_gistic_genome_amp.pdf}
-
-Our software implementation supports taking GISTIC2 scores as input or 
-taking segmentation profiles as input and computing cohort profiles 
-using the proposed scoring formulae.
-Compared to GISTIC2 scores, we find that we may be able to achieve more sensitive 
-detection of differential alterations by normalizing the copy-number data at the 
-chromosome-arm level and computing the cohort profiles using our formulae.
-
-
-# Conceptualized Problem
+# General Problem
 
 We observe a series of tuples $(x_j, y_j, g_j) \; \forall j \in \{1 ... J\}$, 
 where $x_j$ is the predictor value (e.g. time, position), 
@@ -158,7 +96,7 @@ similar.
 We thus model latent differences $f$ as draws from a Gaussian process with mean 
 function $\mathit{m}(x) = 0$ and covariance function
 $$
-\mathit{k}(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left\Vert x_j - x_{j'} \right\Vert^2 \right),
+\mathit{k}(x_j, x_{j'}) = \nu^2 \exp\left( -\frac{1}{2 \lambda^2} \left( x_j - x_{j'} \right)^2 \right),
 $$
 and sample functions $\mathit{f}$ from a Gaussian process:
 $$
@@ -197,16 +135,6 @@ $$
 &\approx - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{\Sigma} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}}
 \end{aligned}
 $$
-
-
-# Model inference
-
-Given the fitted model, differential regions were detected using an approach similar to the Korthauer two-step procedure [@korthauer18] to control for region-level false discovery rate. Formally, the objective is to delineate all regions with positions $[l, k]$ such that $\bar{f}_{[l, k]} > 0$ with high probability, where $\bar{f}_{[l, k]} \equiv \frac{1}{k - l + 1} \sum_{j=l}^k f(x_j)$.
-
-1. Identify differential regions:
-    a. Identify candidate contiguous region $[l, k]$ s.t. $P \left( f(x_j) > 0 \mid y \right) > 0.99 \quad \forall \; j \in [l, k]$.
-    b. Calculate the posterior probability $P \left( \bar{f}_{[l, k]} > 0 \mid y \right)$ for each candidate region.
-2. Control for Bayesian false discovery rate using the posterior probability of each region using the M\latexcode{\"{u}}ller-Parmigiani-Rice method [@muller06].
 
 
 # Derivations
@@ -547,18 +475,15 @@ From this, we see that $a = \frac{1}{2}$.
 
 # Hyperparameter estimation
 
-With appropriate scaling of data points $(x_j, y_j)$, most hyperparameters 
-can be set to reasonable default values.
-However, reasonable values of length-scale parameter $\lambda^2$ and 
-amplitude parameter $\nu^2$ of the kernel function can depend on the
-signal-to-noise ratio of the data. We hence describe a method for estimating
-these hyperparameters based on the empirical Bayes approach: we seek to maxmize
-the marginal likelihood of the data $P \left(\mathbold{y} \mid \mathbold{x} \right)$.
-We consider two possible approaches.
+To estimate the length-scale hyperparameter $\lambda^2$ and the amplitude 
+hyperparameter $\nu^2$ of the kernel function, we seek to maximize
+the marginal likelihood of the data
+$P \left(\mathbold{y} \mid \mathbold{x} \right)$.
+To do so, we consider two possible approaches.
 
 ## Approach A
 
-Accordingly, there are three parameters that need to be marginalized out of the 
+There are three parameters that need to be marginalized out of the 
 likelihood:
 $$
 P \left( \mathbold{y} \mid \mathbold{x} \right) = 
@@ -887,24 +812,6 @@ $P \left( \mathbold{y}, \hat{\mu}, \hat{\sigma^2} \mid \mathbold{x} \right)$
 making this objective function effectively the profile likelihood, though
 it also includes prior (penalty) terms for $\mu$ and $\sigma^2$.
 
-# Implementation remark
-
-To avoid numerical difficulties, we follow recommendations by [@rasmussen05]
-whenever we compute matrices of the form
-$$
-(\mathbold{K}^{-1} + \mathbold{D})^{-1}
-$$
-where $\mathbold{D}$ is a diagonal matrix and $\mathbold{K}$ is a symmetric positive semidefinite matrix. 
-
-Namely, we compute
-$$
-(\mathbold{K}^{-1} + \mathbold{D})^{-1} 
-= \mathbold{K} - \mathbold{K} \mathbold{D}^{\frac{1}{2}}
-  \mathbold{B}^{-1} \mathbold{D}^{\frac{1}{2}} \mathbold{K}
-$$
-where $\mathbold{B} = \mathbold{I} + \mathbold{D}^{\frac{1}{2}} \mathbold{K} \mathbold{D}^{\frac{1}{2}}$
-is symmetric positive definite.
-
 \newpage
 
 # Evaluation of model fit
@@ -996,18 +903,6 @@ poor estimation of the latent difference.
 Remedies to poor regional fit including: hyperparameter tuning, splitting the 
 data series into segments (though model estimates at boundaries can be poor),
 and, if possible, increase the sampling density.
-
-# Matching
-
-The case and control cohorts should be matched using covariates that are known or
-likely confounding variables, which affect both the explanatory variable 
-(e.g. copy-number aberrations) and the outcome variable of interest.
-Failure to match the two cohorts adequately will likely result in false positives 
-due to uncontrolled covariates. 
-We have had success with coarsened exacting matching (as implemented in the 
-\texttt{MatchIt} R package), which provides matching weights that ensure exact 
-balance [@iacus12; @ho11].
-Another common method is propensity score matching.
 
 
 # Appendix
