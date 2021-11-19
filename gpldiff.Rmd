@@ -423,8 +423,10 @@ Next, we determine what $a$ should be.
 We define $\mathbold{z}^+$ as the latent response curve of the case group, and
 $\mathbold{z}^-$ as the latent response curve of the control group such that
 $$
-E\left[ y_j \mid g_j > 0 \right] = z_j^+ \\
-E\left[ y_j \mid g_j < 0 \right] = z_j^-
+\begin{aligned}
+E\left[ y_j \mid g_j > 0 \right] &= z_j^+ \\
+E\left[ y_j \mid g_j < 0 \right] &= z_j^-
+\end{aligned}
 $$
 Given the above definitions, we have
 $$
