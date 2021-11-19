@@ -14,7 +14,23 @@ output:
 
 # Motivation
 
+We wish to compare copy-number amplification (or deletion) group summary profile
+of a case cohort (e.g. metastatic or recurrent cancers) compared to that of a 
+control cohort (e.g. primary cancer). Given log copy-number profiles $r_{ij}$ 
+for samples $1 < i < N$ across loci $1 < j < J$, we can first compute the group 
+summary amplification and deletion profiles by summing across samples:
 
+$$
+\begin{aligned}
+y^{\text{amp}}_{j} &= \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} > \rho) \\
+y^{\text{del}}_{j} &= - \frac{1}{N} \sum_{i} \exp(r_{ij}) \, \mathrm{I}(r_{ij} < -\rho)
+\end{aligned}
+$$
+where $\rho$ is the threshold. We originally considered summarizing $r_{ij}$ without
+exponentiation, essentially emulating GISTIC1. However, we found that exponentiating
+$r_{ij}$ yields much better signal-to-noise. Working with $\exp(r_{ij})$ ultimately
+means that the summary statistic is linear with respect to the copy-number changes.
+(GISTIC2 scores show a similar behaviour).
 
 Then, we aim to compare the group summary profiles^[
 Although individual copy-number profiles are discrete, the group profile
