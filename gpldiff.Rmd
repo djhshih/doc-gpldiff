@@ -413,7 +413,7 @@ so $\hat{\mathbold{V}}$ is a valid covariance matrix.
 # Membership value
 
 Here, we explain why we chose the membership values $g_j$ to be in
-$\{-\frac{1}{2}, \frac{1}{2}\}$. One choice would be for $g_j$ to be
+$\{-\frac{1}{2}, +\frac{1}{2}\}$. One choice would be for $g_j$ to be
 in $\{0, 1\}$; however, under this parameterization,
 our model will simply ignore $y_j$ from the control group.
 Therefore, in order for the model to fit the data well,
