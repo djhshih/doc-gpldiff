@@ -11,7 +11,7 @@ output:
 
 \newcommand\latexcode[1]{#1}
 
-# General Problem
+# General problem
 
 We observe a series of tuples $(x_j, y_j, g_j) \; \forall j \in \{1 ... J\}$, 
 where $x_j$ is the predictor value (e.g. time, position), 
@@ -126,14 +126,19 @@ $$
 
 3. Approximate posterior distribution of $\mathbold{f}$ by Laplace's method
 $$
-\mathbold{f} \mid \mathbold{y} \sim \text{Normal}(\hat{\mathbold{f}}, \hat{\mathbold{V}})
+\mathbold{f} \mid \mathbold{y}, \mathbold{x} \sim \text{Normal}(\hat{\mathbold{f}}, \hat{\mathbold{V}})
 $$
-where $\hat{\mathbold{f}}$ is the maximum a posteriori estimate of $\mathbold{f}$ given estimates of all other parameters $\hat{\mu}$ and $\hat{\sigma^2}$. (We assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates.) Additionally, inverse of the covariance matrix $\hat{\mathbold{V}}$ is estimated by the Hessian of the log posterior,
+where $\hat{\mathbold{f}}$ is the maximum a posteriori estimate of $\mathbold{f}$ given estimates of all other parameters including $\hat{\mu}$ and $\hat{\sigma^2}$. When we assume that distributions of $\mu$ and $\sigma^2$ are well-approximated by delta functions centered at their respective maximum a posteriori estimates, the posteriori distribution of $\mathbold{f}$ can be approximated by the conditional posterior of $\mathbold{f}$ given estimates of the other parameters. That is,
 $$
-\begin{aligned}
-\hat{\mathbold{V}}^{-1} &= - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}} \\
-&\approx - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{\Sigma} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}}
-\end{aligned}
+P \left( \mathbold{f} \mid \mathbold{y}, \mathbold{x} \right)
+\approx \log P \left( \mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{\Sigma} \right)
+$$
+
+Then, applying Laplace approximation to the conditional posterior of $\mathbold{f}$,
+we obtain an estimator for the inverse of the covariance matrix $\hat{\mathbold{V}}$:
+$$
+\hat{\mathbold{V}}^{-1}
+= - \nabla \nabla \, \left. \log P \left( \mathbold{f} \mid \mathbold{y}, \hat{\mu}, \hat{\sigma^2}, \mathbold{\Sigma} \right) \; \right\rvert_{\mathbold{f} = \hat{\mathbold{f}}}
 $$
 
 
@@ -191,7 +196,7 @@ $$
 \end{aligned}
 $$
 
-Define $\mathbf{1}$ as column vector of ones and $\mathbold{G} = \mathbold{I} \mathbold{g}$, then
+Define $\mathbf{1}$ as column vector of ones and $\mathbold{G} = \text{diag}(\mathbold{g})$, then
 $$
 \begin{aligned}
 \sum_{j = 1}^{J} (y_j - \mu - f_j g_j)^2
@@ -1125,4 +1130,3 @@ P \left( \mathbold{y} \mid \mathbold{x} \right)
 \end{aligned}
 $$
 
-# References
